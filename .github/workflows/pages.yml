@@ -1,0 +1,55 @@
+# 여행 서재 웹사이트를 GitHub Pages 에 배포한다 (웹 코드만 — 사진·여행 기록은 Google Drive 에 있음).
+# 저장소 Settings → Secrets and variables → Actions → Variables 에 GOOGLE_CLIENT_ID 를 등록해야 한다.
+name: Deploy travel library
+on:
+  push:
+    branches: [main]
+    paths: ["web/**", ".github/workflows/pages.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - name: Check settings
+        run: |
+          if [ -z "${{ vars.GOOGLE_CLIENT_ID }}" ]; then
+            echo "::error::저장소 변수 GOOGLE_CLIENT_ID 가 없습니다 (Settings → Secrets and variables → Actions → Variables)"
+            exit 1
+          fi
+          # <아이디>.github.io 저장소는 주소 맨 앞(/)에, 그 밖의 저장소는 /<저장소>/ 아래에 열린다
+          if [[ "${{ github.event.repository.name }}" == *.github.io ]]; then echo "VITE_BASE=/" >> "$GITHUB_ENV";
+          else echo "VITE_BASE=/${{ github.event.repository.name }}/" >> "$GITHUB_ENV"; fi
+      - run: npm run build
+        env:
+          VITE_GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
+          VITE_DRIVE_FOLDER: Travel Library
+          VITE_DRIVE_SCOPE: ${{ vars.DRIVE_SCOPE }}
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web/dist
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

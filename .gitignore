@@ -1,0 +1,17 @@
+# 개인 데이터 — 절대 GitHub 에 올리지 않음
+data/
+config.json
+*.token.json
+credentials*.json
+client_secret*.json
+web/.env*.local
+# 개발 환경
+.venv/
+__pycache__/
+*.pyc
+node_modules/
+web/dist/
+# GitHub 에는 웹사이트 코드만 (사진 제작 엔진·이 PC 경로가 적힌 설치 안내서·설정 예시는 PC 에만)
+/engine/
+/README.md
+/config.example.json

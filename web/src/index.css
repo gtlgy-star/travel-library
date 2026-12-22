@@ -1,0 +1,86 @@
+:root {
+  --paper: #f6f3ec;
+  --paper-2: #ece6da;
+  --ink: #1e1c19;
+  --muted: #7d766b;
+  --accent: #9a6b3f;
+  --desk: #2a2724;
+  font-family: 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+  -webkit-font-smoothing: antialiased;
+}
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; }
+h1, h2, h3 { font-family: 'KoPub Batang', 'Noto Serif KR', 'Batang', Georgia, serif; font-weight: 500; margin: 0; }
+button { font: inherit; }
+.dim { color: var(--muted); }
+.pad { padding: 2rem; }
+.error { color: #a33; padding: 0 2rem; }
+.eyebrow { letter-spacing: .32em; font-size: .72rem; color: var(--accent); margin: 0 0 .6rem; font-family: Georgia, serif; }
+
+.btn { border: 1px solid transparent; background: none; padding: .5rem .9rem; border-radius: 999px; cursor: pointer; color: inherit; text-decoration: none; font-size: .92rem; white-space: nowrap; }
+.btn.ghost:hover { background: rgba(127, 110, 90, .12); }
+.btn.primary { background: var(--ink); color: var(--paper); padding: .8rem 1.6rem; }
+.btn:disabled { opacity: .5; cursor: default; }
+
+.center-msg { min-height: 100vh; display: grid; place-content: center; text-align: center; gap: .8rem; padding: 2rem; }
+.center-msg h1 { font-size: clamp(2.4rem, 6vw, 3.6rem); }
+.signin .btn { justify-self: center; margin-top: 1rem; }
+
+/* ---------------- 서재 */
+.library { max-width: 1240px; margin: 0 auto; padding: clamp(1.5rem, 5vw, 4rem) clamp(1rem, 4vw, 3rem) 5rem; }
+.lib-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; border-bottom: 1px solid #d9d2c4; padding-bottom: 1.6rem; }
+.lib-head h1 { font-size: clamp(2.2rem, 5vw, 3.4rem); }
+.lib-head p { margin: .4rem 0 0; }
+.head-actions { display: flex; gap: .3rem; align-items: center; }
+.filters { display: grid; gap: .6rem; margin: 1.4rem 0 .4rem; }
+.chips { display: flex; flex-wrap: wrap; gap: .4rem; }
+.chip { border: 1px solid #d5cdbd; background: transparent; border-radius: 999px; padding: .32rem .9rem; cursor: pointer; font-family: Georgia, 'Malgun Gothic', serif; }
+.chip.small { font-size: .85rem; padding: .22rem .75rem; }
+.chip.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.shelf { margin-top: 2.6rem; }
+.shelf h2 { font-family: Georgia, serif; font-style: italic; font-size: 1.6rem; color: var(--accent); margin-bottom: 1.2rem; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(210px, 42vw), 1fr)); gap: clamp(1rem, 3vw, 2.4rem) clamp(.8rem, 2.5vw, 2rem); }
+.card { color: inherit; text-decoration: none; display: block; }
+.cover { aspect-ratio: 4 / 5; border-radius: 2px 6px 6px 2px; overflow: hidden; background: var(--paper-2);
+  box-shadow: 0 1px 1px rgba(0,0,0,.08), 0 10px 24px -10px rgba(40, 30, 20, .45), inset 4px 0 6px -4px rgba(0,0,0,.4);
+  transition: transform .25s ease, box-shadow .25s ease; position: relative; }
+.cover::after { content: ''; position: absolute; inset: 0 auto 0 0; width: 7px; background: linear-gradient(90deg, rgba(0,0,0,.25), rgba(255,255,255,.08) 60%, transparent); }
+.card:hover .cover { transform: translateY(-4px) rotate(-.4deg); box-shadow: 0 2px 2px rgba(0,0,0,.08), 0 20px 34px -14px rgba(40, 30, 20, .55); }
+.cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cover-ph { width: 100%; height: 100%; background: linear-gradient(110deg, var(--paper-2) 30%, #f3eee4 50%, var(--paper-2) 70%); background-size: 200% 100%; animation: shimmer 1.4s infinite linear; }
+@keyframes shimmer { to { background-position: -200% 0; } }
+.card-text { padding: .8rem .1rem 0; }
+.card-text h3 { font-size: 1.12rem; display: flex; align-items: center; gap: .5rem; }
+.swatch { width: .55rem; height: .55rem; border-radius: 50%; background: var(--album-accent, var(--accent)); flex: none; }
+.card:hover .cover { outline: 2px solid color-mix(in srgb, var(--album-accent, var(--accent)) 55%, transparent); outline-offset: 4px; }
+.card-text p { margin: .3rem 0 0; font-size: .86rem; }
+
+/* ---------------- 리더 */
+.reader { position: fixed; inset: 0;
+  background: radial-gradient(ellipse at 50% 40%, color-mix(in srgb, var(--desk-tint, #3a3631) 22%, #34302c), color-mix(in srgb, var(--desk-tint, #2a2724) 10%, #1f1d1b) 72%); color: #efe9dd; display: flex; flex-direction: column; }
+.reader .dim { color: #a59d90; }
+.reader-bar { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .6rem 1rem; height: 56px; flex: none; }
+.reader-title { display: flex; flex-direction: column; align-items: center; line-height: 1.25; min-width: 0; }
+.reader-title strong { font-family: 'KoPub Batang', Batang, serif; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 50vw; }
+.reader-title span { font-size: .8rem; font-family: Georgia, serif; }
+.stage { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 0; padding: 0 .5rem 1rem; gap: .25rem; }
+.book-wrap { width: min(94vw, calc((100vh - 90px) * 1.6)); max-height: 100%; }
+@media (max-aspect-ratio: 1/1) { .book-wrap { width: min(96vw, calc((100vh - 90px) * .8)); } }
+.book { margin: 0 auto; }
+.page { background: var(--paper); overflow: hidden; }
+.page img { width: 100%; height: 100%; display: block; object-fit: cover; user-select: none; pointer-events: none; }
+.page .slot { position: absolute; background: transparent; border: 0; padding: 0; cursor: zoom-in; }
+.page .slot:hover { outline: 2px solid rgba(255,255,255,.55); outline-offset: -2px; }
+.nav { background: none; border: 0; color: #cfc6b6; font-size: 2.6rem; cursor: pointer; padding: .5rem; opacity: .6; flex: none; }
+.nav:hover { opacity: 1; }
+@media (max-width: 700px) { .nav { display: none; } .reader-bar { padding: .4rem .5rem; } }
+.reader:fullscreen .reader-bar { opacity: .25; transition: opacity .3s; }
+.reader:fullscreen .reader-bar:hover { opacity: 1; }
+
+/* ---------------- 확대 */
+.zoom { position: fixed; inset: 0; background: rgba(12, 11, 10, .96); display: grid; place-items: center; z-index: 50; overflow: hidden; touch-action: none; }
+.zoom img { max-width: 96vw; max-height: 90vh; object-fit: contain; cursor: grab; transition: transform .05s linear; touch-action: none; }
+.zoom-close { position: absolute; top: .6rem; right: .8rem; background: none; border: 0; color: #eee; font-size: 2.4rem; cursor: pointer; z-index: 2; }
+.zoom-caption { position: absolute; bottom: .8rem; left: 0; right: 0; text-align: center; color: #bdb5a8; font-size: .9rem; margin: 0; }

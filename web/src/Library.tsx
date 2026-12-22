@@ -1,0 +1,143 @@
+import { useEffect, useMemo, useState } from 'react'
+import type { Source } from './sources'
+import type { AlbumSummary, LibraryIndex } from './types'
+
+function period(a: string, b: string) {
+  const [y1, m1, d1] = a.split('-').map(Number)
+  const [y2, m2, d2] = b.split('-').map(Number)
+  if (a === b) return `${y1}. ${m1}. ${d1}`
+  if (y1 === y2) return `${y1}. ${m1}. ${d1} — ${m2}. ${d2}`
+  return `${y1}. ${m1}. ${d1} — ${y2}. ${m2}. ${d2}`
+}
+
+function nights(a: string, b: string) {
+  const n = Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000)
+  return n > 0 ? `${n}박 ${n + 1}일` : '당일'
+}
+
+function Cover({ source, album }: { source: Source; album: AlbumSummary }) {
+  const [url, setUrl] = useState<string | null>(null)
+  useEffect(() => {
+    let alive = true
+    source.image(album.cover).then((u) => alive && setUrl(u)).catch(() => {})
+    return () => {
+      alive = false
+    }
+  }, [source, album.cover])
+  return (
+    <a
+      className="card"
+      href={`#/album/${encodeURIComponent(album.id)}`}
+      style={album.colors ? ({ "--album-accent": album.colors.accent } as React.CSSProperties) : undefined}
+    >
+      <div className="cover">{url ? <img src={url} alt="" loading="lazy" /> : <div className="cover-ph" />}</div>
+      <div className="card-text">
+        <h3>
+          <span className="swatch" aria-hidden />
+          {album.title}
+        </h3>
+        <p>
+          {period(album.start, album.end)} <span className="dim">· {nights(album.start, album.end)}</span>
+        </p>
+        {album.regions.length > 0 && <p className="dim">{album.regions.slice(0, 4).join(' · ')}</p>}
+      </div>
+    </a>
+  )
+}
+
+export function Library({
+  source,
+  index,
+  error,
+  onReload,
+  onSignOut,
+}: {
+  source: Source
+  index: LibraryIndex | null
+  error: string | null
+  onReload: () => void
+  onSignOut?: () => void
+}) {
+  const [year, setYear] = useState<number | null>(null)
+  const [region, setRegion] = useState<string | null>(null)
+  const albums = index?.albums ?? []
+  const years = useMemo(() => [...new Set(albums.map((a) => a.year))].sort((a, b) => b - a), [albums])
+  const regions = useMemo(() => {
+    const c = new Map<string, number>()
+    albums.forEach((a) => a.regions.forEach((r) => c.set(r, (c.get(r) ?? 0) + 1)))
+    return [...c.entries()].sort((a, b) => b[1] - a[1]).map(([r]) => r)
+  }, [albums])
+  const shown = albums.filter((a) => (year === null || a.year === year) && (region === null || a.regions.includes(region)))
+  const byYear = years
+    .map((y) => [y, shown.filter((a) => a.year === y)] as const)
+    .filter(([, list]) => list.length > 0)
+
+  return (
+    <div className="library">
+      <header className="lib-head">
+        <div>
+          <p className="eyebrow">TRAVEL LIBRARY</p>
+          <h1>여행 서재</h1>
+          <p className="dim">
+            {albums.length}권의 사진책{source.kind === 'local' && ' · 로컬 미리보기'}
+          </p>
+        </div>
+        <div className="head-actions">
+          <button className="btn ghost" onClick={onReload} title="새 앨범 확인">
+            새로고침
+          </button>
+          {onSignOut && (
+            <button className="btn ghost" onClick={onSignOut}>
+              로그아웃
+            </button>
+          )}
+        </div>
+      </header>
+
+      {albums.length > 0 && (
+        <nav className="filters">
+          <div className="chips">
+            <button className={`chip ${year === null ? 'on' : ''}`} onClick={() => setYear(null)}>
+              전체
+            </button>
+            {years.map((y) => (
+              <button key={y} className={`chip ${year === y ? 'on' : ''}`} onClick={() => setYear(year === y ? null : y)}>
+                {y}
+              </button>
+            ))}
+          </div>
+          {regions.length > 1 && (
+            <div className="chips">
+              {regions.slice(0, 16).map((r) => (
+                <button
+                  key={r}
+                  className={`chip small ${region === r ? 'on' : ''}`}
+                  onClick={() => setRegion(region === r ? null : r)}
+                >
+                  {r}
+                </button>
+              ))}
+            </div>
+          )}
+        </nav>
+      )}
+
+      {error && <p className="error">{error}</p>}
+      {!index && !error && <p className="dim pad">불러오는 중…</p>}
+      {index && albums.length === 0 && (
+        <p className="dim pad">아직 사진책이 없습니다. 여행을 다녀오면 자동으로 이곳에 꽂힙니다.</p>
+      )}
+
+      {byYear.map(([y, list]) => (
+        <section key={y} className="shelf">
+          <h2>{y}</h2>
+          <div className="grid">
+            {list.map((a) => (
+              <Cover key={a.id} source={source} album={a} />
+            ))}
+          </div>
+        </section>
+      ))}
+    </div>
+  )
+}
