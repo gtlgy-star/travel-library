@@ -30,8 +30,8 @@ jobs:
       - name: Check settings
         run: |
           if [ -z "${{ vars.GOOGLE_CLIENT_ID }}" ]; then
-            echo "::error::저장소 변수 GOOGLE_CLIENT_ID 가 없습니다 (Settings → Secrets and variables → Actions → Variables)"
-            exit 1
+            # 사이트(안내·개인정보처리방침 쪽)는 올리고, 로그인만 안 되는 상태로 경고
+            echo "::warning::저장소 변수 GOOGLE_CLIENT_ID 가 없어 서재 로그인이 동작하지 않습니다 (Settings → Secrets and variables → Actions → Variables)"
           fi
           # <아이디>.github.io 저장소는 주소 맨 앞(/)에, 그 밖의 저장소는 /<저장소>/ 아래에 열린다
           if [[ "${{ github.event.repository.name }}" == *.github.io ]]; then echo "VITE_BASE=/" >> "$GITHUB_ENV";
