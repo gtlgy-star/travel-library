@@ -193,9 +193,9 @@ export function OutputDialog({
 
   return (
     <div className="out-backdrop" onClick={() => !busy && onClose()}>
-      <div className="out-dlg" role="dialog" aria-label={mode === 'pdf' ? 'PDF 저장' : '인쇄'} onClick={(e) => e.stopPropagation()}>
+      <div className="out-dlg" role="dialog" aria-label={mode === 'pdf' ? 'PDF로 다운로드' : '인쇄'} onClick={(e) => e.stopPropagation()}>
         <div className="out-head">
-          <h3>{mode === 'pdf' ? 'PDF 저장' : '인쇄'}</h3>
+          <h3>{mode === 'pdf' ? 'PDF로 다운로드' : '인쇄'}</h3>
           <button className="out-x" onClick={onClose} disabled={!!busy} aria-label="닫기">
             ×
           </button>
@@ -317,7 +317,7 @@ export function OutputDialog({
             닫기
           </button>
           <button className="btn primary" onClick={run} disabled={!!busy || !parsed.idx}>
-            {busy || (mode === 'pdf' ? 'PDF 저장' : printing ? '다시 인쇄' : '인쇄')}
+            {busy || (mode === 'pdf' ? 'PDF로 다운로드' : printing ? '다시 인쇄' : '인쇄')}
           </button>
         </div>
       </div>

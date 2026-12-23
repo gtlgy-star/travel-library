@@ -1,29 +1,46 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Source } from './sources'
 
-/** 고해상도 사진 확대 보기: 휠/핀치 확대, 끌어서 이동, 두 번 탭으로 확대·원래대로. 열 때만 큰 사진을 받는다. */
+/**
+ * 크게 보기: 사진 한 장 또는 쪽(1~2쪽). 휠/핀치 확대, 끌어서 이동, 두 번 탭으로 확대·원래대로.
+ * 확대하지 않은 상태에서 옆으로 밀면 onSwipe(앞 -1 / 뒤 +1). 열 때만 큰 그림을 받는다.
+ */
 export function Zoom({
   source,
-  path,
+  paths,
   place,
   when,
+  caption,
+  onSwipe,
   onClose,
 }: {
   source: Source
-  path: string
+  paths: string[]
   place: string | null
   when: string
+  caption?: string
+  onSwipe?: (dir: 1 | -1) => void
   onClose: () => void
 }) {
-  const [url, setUrl] = useState<string | null>(null)
+  const [urls, setUrls] = useState<string[] | null>(null)
   const [t, setT] = useState({ s: 1, x: 0, y: 0 })
   const pointers = useRef(new Map<number, { x: number; y: number }>())
   const last = useRef<{ dist: number; x: number; y: number } | null>(null)
   const lastTap = useRef(0)
+  const down = useRef<{ x: number; y: number; t: number } | null>(null)
+  const key = paths.join('|')
 
   useEffect(() => {
-    source.image(path).then(setUrl).catch(() => setUrl(null))
-  }, [source, path])
+    let live = true
+    setUrls(null)
+    setT({ s: 1, x: 0, y: 0 })
+    Promise.all(key.split('|').map((p) => source.image(p)))
+      .then((u) => live && setUrls(u))
+      .catch(() => live && setUrls([]))
+    return () => {
+      live = false
+    }
+  }, [source, key])
 
   useEffect(() => {
     const on = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
@@ -37,6 +54,7 @@ export function Zoom({
     ;(e.target as HTMLElement).setPointerCapture(e.pointerId)
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
     last.current = null
+    down.current = pointers.current.size === 1 ? { x: e.clientX, y: e.clientY, t: Date.now() } : null
     const now = Date.now()
     if (now - lastTap.current < 300 && pointers.current.size === 1) {
       setT((p) => (p.s > 1 ? { s: 1, x: 0, y: 0 } : { s: 2.5, x: 0, y: 0 }))
@@ -62,6 +80,12 @@ export function Zoom({
     }
   }
   const onPointerUp = (e: React.PointerEvent) => {
+    const d = down.current
+    down.current = null
+    if (d && onSwipe && t.s <= 1.01 && pointers.current.size === 1) {
+      const dx = e.clientX - d.x
+      if (Math.abs(dx) > 60 && Math.abs(e.clientY - d.y) < 80 && Date.now() - d.t < 600) onSwipe(dx < 0 ? 1 : -1)
+    }
     pointers.current.delete(e.pointerId)
     last.current = null
     setT((p) => (p.s <= 1.01 ? { s: 1, x: 0, y: 0 } : p))
@@ -74,25 +98,38 @@ export function Zoom({
     })
   }
 
-  const label = [place, when && when.slice(0, 16).replace('T', ' ')].filter(Boolean).join('  ·  ')
+  const label = caption ?? [place, when && when.slice(0, 16).replace('T', ' ')].filter(Boolean).join('  ·  ')
+  const n = paths.length
   return (
     <div className="zoom" onClick={(e) => e.target === e.currentTarget && t.s === 1 && onClose()}>
       <button className="zoom-close" onClick={onClose} aria-label="닫기">
         ×
       </button>
-      {!url && <p className="dim">고해상도 사진을 불러오는 중…</p>}
-      {url && (
-        <img
-          src={url}
-          alt=""
-          draggable={false}
+      {!urls && <p className="dim">크게 보는 그림을 불러오는 중…</p>}
+      {urls && urls.length > 0 && (
+        <div
+          className={`zoom-stage n${n}`}
           style={{ transform: `translate(${t.x}px, ${t.y}px) scale(${t.s})` }}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
           onPointerCancel={onPointerUp}
           onWheel={onWheel}
-        />
+        >
+          {urls.map((u, i) => (
+            <img key={i} src={u} alt="" draggable={false} />
+          ))}
+        </div>
+      )}
+      {onSwipe && (
+        <>
+          <button className="zoom-nav prev" onClick={() => onSwipe(-1)} aria-label="앞 쪽">
+            ‹
+          </button>
+          <button className="zoom-nav next" onClick={() => onSwipe(1)} aria-label="뒤 쪽">
+            ›
+          </button>
+        </>
       )}
       {label && <p className="zoom-caption">{label}</p>}
     </div>
