@@ -15,7 +15,7 @@ const HELP_KEY = 'tpb.help.v1'
 type Mode = 1 | 2
 
 function savedMode(): Mode {
-  return localStorage.getItem(MODE_KEY) === '1' ? 1 : 2 // 처음엔 책처럼 2쪽 펼침
+  return localStorage.getItem(MODE_KEY) === '1' ? 1 : 2 // 처음엔 책처럼 두 쪽씩 모아 보기
 }
 
 const canFullscreen = typeof document !== 'undefined' && !!document.documentElement.requestFullscreen
@@ -381,11 +381,11 @@ export function Reader({
             <div className="seg" role="group" aria-label="보는 방식">
               <button className={mode === 1 ? 'on' : ''} onClick={() => setMode(1)} aria-pressed={mode === 1}>
                 <span className="ico one" aria-hidden />
-                1쪽 보기
+                한 쪽씩 보기
               </button>
               <button className={mode === 2 ? 'on' : ''} onClick={() => setMode(2)} aria-pressed={mode === 2}>
                 <span className="ico two" aria-hidden />
-                2쪽 보기
+                두 쪽씩 모아 보기
               </button>
             </div>
             <button className="tool-btn" onClick={openPageZoom}>
@@ -423,8 +423,9 @@ export function Reader({
                 <b>사진 원본</b> — 사진을 한 번 누르면 원래 사진이 크게 열립니다.
               </li>
               <li>
-                <b>보는 방식</b> — 아래 <span className="key">1쪽 보기</span> <span className="key">2쪽 보기</span>로 한 쪽씩
-                크게, 또는 책처럼 펼쳐 볼 수 있습니다. 휴대폰을 가로로 돌리면 펼쳐서 보여 줍니다.
+                <b>보는 방식</b> — 아래 <span className="key">한 쪽씩 보기</span>는 한 쪽을 크게,{' '}
+                <span className="key">두 쪽씩 모아 보기</span>는 책처럼 펼쳐 보여 줍니다. 휴대폰을 가로로 돌리면 두 쪽씩 모아
+                보여 줍니다.
               </li>
               <li>
                 <b>메뉴 숨기기</b> — 휴대폰에서는 화면을 한 번 누르면 위·아래 메뉴가 숨겨지고, 다시 누르면 나타납니다.
