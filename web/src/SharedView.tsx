@@ -45,7 +45,7 @@ export function SharedView({ id, startPage }: { id: string; startPage: number })
       <div className="center-msg">
         <p className="eyebrow">TRAVEL PHOTOBOOK</p>
         <h1>앨범을 열 수 없습니다</h1>
-        <p className="dim">{error.includes('공유') ? '공유가 끝났거나 주소가 잘못된 링크입니다.' : error}</p>
+        <p className="dim">{/공유|없는 파일|Drive 오류 40[34]/.test(error) ? '공유가 끝났거나 주소가 잘못된 링크입니다.' : error}</p>
       </div>
     )
   if (!summary || !made.source) return <p className="dim pad">사진책을 펼치는 중…</p>
