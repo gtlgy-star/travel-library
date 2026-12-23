@@ -343,7 +343,7 @@ export function Reader({
               aria-label="이전 쪽으로 넘기기"
               title="이전 쪽"
             >
-              ‹
+              <svg viewBox="0 0 24 24" width="55%" height="55%" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
             </button>
             <button
               className={`turn next${atEnd ? ' off' : ''}${page === 0 ? ' hint' : ''}`}
@@ -351,7 +351,7 @@ export function Reader({
               aria-label="다음 쪽으로 넘기기"
               title="다음 쪽"
             >
-              ›
+              <svg viewBox="0 0 24 24" width="55%" height="55%" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
             </button>
           </>
         )}

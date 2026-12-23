@@ -124,10 +124,10 @@ export function Zoom({
       {onSwipe && (
         <>
           <button className="zoom-nav prev" onClick={() => onSwipe(-1)} aria-label="앞 쪽">
-            ‹
+            <svg viewBox="0 0 24 24" width="55%" height="55%" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
           </button>
           <button className="zoom-nav next" onClick={() => onSwipe(1)} aria-label="뒤 쪽">
-            ›
+            <svg viewBox="0 0 24 24" width="55%" height="55%" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
           </button>
         </>
       )}
