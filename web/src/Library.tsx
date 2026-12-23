@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ShareSwitch, type Shares } from './Share'
+import { BundleShelf, PickBar } from './Bundles'
+import { ShareSwitch, type BundleRec, type Shares } from './Share'
 import type { Source } from './sources'
 import type { AlbumSummary, LibraryIndex } from './types'
 
@@ -16,7 +17,19 @@ function nights(a: string, b: string) {
   return n > 0 ? `${n}박 ${n + 1}일` : '당일'
 }
 
-function Cover({ source, album, shares }: { source: Source; album: AlbumSummary; shares: Shares | null }) {
+function Cover({
+  source,
+  album,
+  shares,
+  picked,
+  onPick,
+}: {
+  source: Source
+  album: AlbumSummary
+  shares: Shares | null
+  picked?: boolean
+  onPick?: () => void
+}) {
   const [url, setUrl] = useState<string | null>(null)
   useEffect(() => {
     let alive = true
@@ -26,13 +39,25 @@ function Cover({ source, album, shares }: { source: Source; album: AlbumSummary;
     }
   }, [source, album.cover])
   return (
-    <div className="card-box">
+    <div className={`card-box${onPick ? ' picking' : ''}${picked ? ' picked' : ''}`}>
     <a
       className="card"
       href={`#/album/${encodeURIComponent(album.id)}`}
+      aria-pressed={onPick ? !!picked : undefined}
+      onClick={
+        onPick
+          ? (e) => {
+              e.preventDefault()
+              onPick()
+            }
+          : undefined
+      }
       style={album.colors ? ({ "--album-accent": album.colors.accent } as React.CSSProperties) : undefined}
     >
-      <div className="cover">{url ? <img src={url} alt="" loading="lazy" /> : <div className="cover-ph" />}</div>
+      <div className="cover">
+        {url ? <img src={url} alt="" loading="lazy" /> : <div className="cover-ph" />}
+        {onPick && <span className="pick-mark" aria-hidden>{picked ? '✓' : ''}</span>}
+      </div>
       <div className="card-text">
         <h3>
           <span className="swatch" aria-hidden />
@@ -44,7 +69,7 @@ function Cover({ source, album, shares }: { source: Source; album: AlbumSummary;
         {album.regions.length > 0 && <p className="dim">{album.regions.slice(0, 4).join(' · ')}</p>}
       </div>
     </a>
-    {shares && <ShareSwitch shares={shares} album={album} />}
+    {shares && !onPick && <ShareSwitch shares={shares} album={album} />}
     </div>
   )
 }
@@ -66,6 +91,8 @@ export function Library({
 }) {
   const [year, setYear] = useState<number | null>(null)
   const [region, setRegion] = useState<string | null>(null)
+  // 공유 묶음: 앨범 고르기 (editing: 고치는 묶음)
+  const [pick, setPick] = useState<{ sel: Set<string>; editing: BundleRec | null } | null>(null)
   const albums = index?.albums ?? []
   const years = useMemo(() => [...new Set(albums.map((a) => a.year))].sort((a, b) => b - a), [albums])
   // 지역 목록은 고른 연도의 앨범에서만 (전체면 모든 앨범)
@@ -96,6 +123,11 @@ export function Library({
           </p>
         </div>
         <div className="head-actions">
+          {shares && shares.bundles && albums.length > 1 && !pick && (
+            <button className="btn ghost" onClick={() => setPick({ sel: new Set(), editing: null })}>
+              여러 권 묶어 공유
+            </button>
+          )}
           <button className="btn ghost" onClick={onReload} title="새 앨범 확인">
             새로고침
           </button>
@@ -138,6 +170,23 @@ export function Library({
       {error && <p className="error">{error}</p>}
       {shares?.error && <p className="error">{shares.error}</p>}
       {!index && !error && <p className="dim pad">불러오는 중…</p>}
+      {shares && !pick && (
+        <BundleShelf
+          shares={shares}
+          albums={albums}
+          onEdit={(b) =>
+            setPick({
+              sel: new Set(albums.filter((a) => b.folders.includes(shares.folderOf(a) ?? '')).map((a) => a.id)),
+              editing: b,
+            })
+          }
+        />
+      )}
+      {pick && (
+        <p className="pick-help">
+          함께 보낼 앨범의 표지를 누르세요. 다시 누르면 빠집니다.
+        </p>
+      )}
       {index && albums.length === 0 && (
         <p className="dim pad">아직 사진책이 없습니다. 여행을 다녀오면 자동으로 이곳에 꽂힙니다.</p>
       )}
@@ -147,11 +196,39 @@ export function Library({
           <h2>{y}</h2>
           <div className="grid">
             {list.map((a) => (
-              <Cover key={a.id} source={source} album={a} shares={shares} />
+              <Cover
+                key={a.id}
+                source={source}
+                album={a}
+                shares={shares}
+                picked={pick?.sel.has(a.id)}
+                onPick={
+                  pick
+                    ? () =>
+                        setPick((p) => {
+                          if (!p) return p
+                          const sel = new Set(p.sel)
+                          if (sel.has(a.id)) sel.delete(a.id)
+                          else sel.add(a.id)
+                          return { ...p, sel }
+                        })
+                    : undefined
+                }
+              />
             ))}
           </div>
         </section>
       ))}
+      {pick && shares && (
+        <PickBar
+          key={pick.editing?.id ?? 'new'}
+          shares={shares}
+          picked={albums.filter((a) => pick.sel.has(a.id))}
+          editing={pick.editing}
+          onCancel={() => setPick(null)}
+          onDone={() => setPick(null)}
+        />
+      )}
     </div>
   )
 }

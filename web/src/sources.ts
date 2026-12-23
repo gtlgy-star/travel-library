@@ -32,7 +32,7 @@ export class LocalSource implements Source {
     return r.json()
   }
   image(path: string) {
-    const key = `local:${path}`
+    const key = `local:${this.base}/${path}`
     if (!memo.has(key)) {
       memo.set(
         key,
@@ -188,7 +188,7 @@ abstract class DriveBase implements Source {
 }
 
 /** 본인 서재: 로그인한 Google 계정의 'Travel Library' 폴더. 앨범 공유를 켜고 끌 수도 있다. */
-export class DriveSource extends DriveBase {
+export class DriveSource extends DriveBase implements DriveFiles {
   protected memoKey = 'drive'
   private token: string | null = null
   private expires = 0
@@ -301,6 +301,68 @@ export class DriveSource extends DriveBase {
     return new Set(((await r.json()).files as DriveFile[]).map((f) => f.id))
   }
 
+  // ------------------------------------------------ 공유 묶음 파일 (Travel Library/공유 묶음)
+
+  private sharesId: Promise<string> | null = null
+
+  /** '공유 묶음' 폴더 (없으면 만든다). 엔진은 서재 폴더 바로 아래의 다른 폴더를 건드리지 않는다. */
+  sharesFolder(): Promise<string> {
+    if (!this.sharesId) {
+      const p = (async () => {
+        const root = await this.root()
+        const found = await this.findFile(root, SHARES_DIR)
+        if (found) return found
+        const r = await this.api(`${API}/files?fields=id`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: SHARES_DIR, mimeType: FOLDER, parents: [root] }),
+        })
+        return (await r.json()).id as string
+      })()
+      p.catch(() => (this.sharesId = null))
+      this.sharesId = p
+    }
+    return this.sharesId
+  }
+
+  async findFile(parent: string, name: string): Promise<string | null> {
+    const q = encodeURIComponent(`'${parent}' in parents and name='${name.replace(/'/g, "\\'")}' and trashed=false`)
+    const r = await this.api(`${API}/files?q=${q}&fields=files(id)&spaces=drive`)
+    return ((await r.json()).files as DriveFile[])[0]?.id ?? null
+  }
+
+  async readJsonFile<T>(id: string): Promise<T> {
+    return (await this.api(`${API}/files/${id}?alt=media`, { cache: 'no-cache' })).json()
+  }
+
+  async createJsonFile(parent: string, name: string, data: unknown): Promise<string> {
+    const b = 'tpb' + Math.random().toString(36).slice(2)
+    const body =
+      `--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n` +
+      JSON.stringify({ name, parents: [parent], mimeType: 'application/json' }) +
+      `\r\n--${b}\r\nContent-Type: application/json\r\n\r\n` +
+      JSON.stringify(data) +
+      `\r\n--${b}--`
+    const r = await this.api(`${UPLOAD}/files?uploadType=multipart&fields=id`, {
+      method: 'POST',
+      headers: { 'Content-Type': `multipart/related; boundary=${b}` },
+      body,
+    })
+    return (await r.json()).id as string
+  }
+
+  async updateJsonFile(id: string, data: unknown): Promise<void> {
+    await this.api(`${UPLOAD}/files/${id}?uploadType=media&fields=id`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    })
+  }
+
+  async deleteFile(id: string): Promise<void> {
+    await this.api(`${API}/files/${id}`, { method: 'DELETE' })
+  }
+
   /** 공유 켜기/끄기. 폴더에 건 권한은 안의 파일(나중에 고친 쪽 포함)에 그대로 이어진다. */
   async setShared(folderId: string, on: boolean): Promise<void> {
     if (on) {
@@ -317,6 +379,37 @@ export class DriveSource extends DriveBase {
       }
     }
   }
+}
+
+// ------------------------------------------------ 공유 묶음 (여러 앨범을 링크 하나로)
+
+export const SHARES_DIR = '공유 묶음'
+const UPLOAD = 'https://www.googleapis.com/upload/drive/v3'
+
+export interface DriveFiles {
+  sharesFolder(): Promise<string>
+  findFile(parent: string, name: string): Promise<string | null>
+  readJsonFile<T>(id: string): Promise<T>
+  createJsonFile(parent: string, name: string, data: unknown): Promise<string>
+  updateJsonFile(id: string, data: unknown): Promise<void>
+  deleteFile(id: string): Promise<void>
+}
+
+/** 공유 묶음 파일(받는 사람용)을 읽는다. 로그인 없이 공개 API 키로. 로컬 모드에서는 library/공유 묶음/<id>.json */
+export async function fetchBundle<T>(id: string): Promise<T> {
+  const params = new URLSearchParams(location.search)
+  const local = import.meta.env.VITE_LOCAL_LIBRARY as string | undefined
+  if (params.has('local') || (local && !import.meta.env.VITE_GOOGLE_CLIENT_ID)) {
+    const r = await fetch(`${local || `${import.meta.env.BASE_URL}library`}/${encodeURIComponent(SHARES_DIR)}/${encodeURIComponent(id)}.json`, { cache: 'no-cache' })
+    if (!r.ok || !(r.headers.get('content-type') || '').includes('json')) throw new Error('공유가 끝났거나 없는 묶음입니다')
+    return r.json()
+  }
+  const key = import.meta.env.VITE_GOOGLE_API_KEY as string | undefined
+  if (!key) throw new Error('공유 보기 설정(VITE_GOOGLE_API_KEY)이 없습니다')
+  const r = await fetch(`${API}/files/${encodeURIComponent(id)}?alt=media&key=${encodeURIComponent(key)}`, { cache: 'no-cache' })
+  if (r.status === 403 || r.status === 404) throw new Error('공유가 끝났거나 없는 묶음입니다')
+  if (!r.ok) throw new Error(`Drive 오류 ${r.status}`)
+  return r.json()
 }
 
 /** 공유 링크로 연 앨범: 로그인 없이, 공유가 켜진 앨범 폴더 하나만 읽는다 (공개 API 키). */

@@ -265,3 +265,37 @@ button { font: inherit; }
 .rotate-hint strong { font-size: 1.1rem; }
 .rotate-hint span { font-size: .95rem; color: var(--fg2); line-height: 1.45; }
 @keyframes tilt { 0%, 30% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
+
+/* ---------------- 공유 묶음 */
+.head-actions { flex-wrap: wrap; justify-content: flex-end; }
+.bundles { margin-top: 2rem; padding: 1rem 1.2rem; border: 1px solid #d9d2c4; border-radius: 12px; background: #fbf9f4; }
+.bundles h2 { font-family: Georgia, serif; font-style: italic; font-size: 1.25rem; color: var(--accent); margin-bottom: .6rem; }
+.bundles ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .2rem; }
+.bundle-row { display: flex; align-items: center; justify-content: space-between; gap: .8rem; padding: .6rem 0; border-top: 1px solid #ebe5d9; flex-wrap: wrap; }
+.bundle-row:first-child { border-top: 0; }
+.bundle-text { display: grid; gap: .15rem; min-width: 0; flex: 1 1 16rem; }
+.bundle-text strong { font-weight: 600; }
+.bundle-text .dim { font-size: .86rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bundle-actions { display: flex; align-items: center; gap: .45rem; flex-wrap: wrap; }
+.bundle-actions .share-row { margin: 0 .2rem 0 0; }
+.bundle-actions .link-btn { padding: .35rem .8rem; font-size: .86rem; min-height: 34px; }
+.link-btn.danger { color: #a33; border-color: #e2c2bd; }
+.link-btn:disabled { opacity: .5; cursor: default; }
+.pick-help { margin: 1.6rem 0 0; padding: .7rem 1rem; border-radius: 10px; background: #fff6e6; border: 1px solid #ecd9b5; font-size: .95rem; }
+.card-box.picking .card { cursor: pointer; }
+.card-box.picking .cover { outline: 3px solid transparent; outline-offset: 3px; transition: outline-color .15s, transform .15s; }
+.card-box.picked .cover { outline-color: var(--accent); transform: scale(.97); }
+.pick-mark { position: absolute; top: .55rem; right: .55rem; z-index: 2; width: 2rem; height: 2rem; border-radius: 50%; display: grid; place-items: center;
+  background: rgba(255, 255, 255, .85); border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .35); font-weight: 700; color: #fff; font-size: 1.05rem; }
+.card-box.picked .pick-mark { background: var(--accent); }
+.pick-bar { position: fixed; left: 50%; bottom: calc(1rem + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 40; width: min(560px, calc(100% - 1.5rem));
+  display: flex; align-items: center; justify-content: space-between; gap: .8rem; padding: .7rem .8rem .7rem 1.1rem; border-radius: 14px;
+  background: var(--ink); color: var(--paper); box-shadow: 0 8px 30px rgba(0, 0, 0, .3); }
+.pick-bar .btn.ghost { color: var(--paper); border-color: rgba(246, 243, 236, .35); }
+.pick-bar .btn.primary { background: var(--paper); color: var(--ink); padding: .6rem 1.3rem; }
+.pick-bar .btn:disabled { opacity: .45; }
+.pick-actions { display: flex; gap: .4rem; }
+.pick-list { margin: .8rem 0 0; padding-left: 1.1rem; display: grid; gap: .3rem; font-size: .95rem; }
+.out-body > .out-label { display: block; width: auto; margin-bottom: .35rem; }
+.out-body > .out-input { width: 100%; }
+.shared-shelf .grid { margin-top: 2rem; }

@@ -55,5 +55,5 @@ export function SharedView({ id, startPage }: { id: string; startPage: number })
       </div>
     )
   if (!summary || !made.source) return <p className="dim pad">사진책을 펼치는 중…</p>
-  return <Reader source={made.source} summary={summary} startPage={startPage} sharedId={id} />
+  return <Reader source={made.source} summary={summary} startPage={startPage} sharedId={`#/s/${encodeURIComponent(id)}`} />
 }

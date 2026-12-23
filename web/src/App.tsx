@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { BundleView } from './BundleView'
 import { Library } from './Library'
 import { Reader } from './Reader'
 import { useShares } from './Share'
 import { SharedView } from './SharedView'
+import { makeFakeDrive } from './devFakeDrive'
 import { DriveSource, makeSource } from './sources'
 import type { LibraryIndex } from './types'
 
@@ -21,6 +23,17 @@ export default function App() {
   // 공유 링크(#/s/<폴더ID>)는 로그인 없이 그 앨범 한 권만
   const s = hash.match(/^#\/s\/([^/?]+)(?:\/(\d+))?/)
   if (s) return <SharedView key={s[1]} id={decodeURIComponent(s[1])} startPage={s[2] ? Number(s[2]) : 0} />
+  // 공유 묶음(#/b/<파일ID>[/a/<폴더ID>[/<쪽>]]): 고른 앨범 여러 권만
+  const b = hash.match(/^#\/b\/([^/?]+)(?:\/a\/([^/?]+)(?:\/(\d+))?)?/)
+  if (b)
+    return (
+      <BundleView
+        key={b[1]}
+        id={decodeURIComponent(b[1])}
+        albumId={b[2] ? decodeURIComponent(b[2]) : null}
+        startPage={b[3] ? Number(b[3]) : 0}
+      />
+    )
   return <OwnerApp hash={hash} />
 }
 
@@ -30,7 +43,12 @@ function OwnerApp({ hash }: { hash: string }) {
   const [signedIn, setSignedIn] = useState(drive ? drive.signedIn : true)
   const [index, setIndex] = useState<LibraryIndex | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const shares = useShares(signedIn ? drive : null, index?.albums)
+  // 개발용: ?local&fakeshare 이면 메모리 안의 가짜 Drive 로 공유 화면을 시험한다 (배포판에서는 빠짐)
+  const fake = useMemo(
+    () => (import.meta.env.DEV && new URLSearchParams(location.search).has('fakeshare') ? makeFakeDrive() : null),
+    [],
+  )
+  const shares = useShares(fake ?? (signedIn ? drive : null), index?.albums)
 
   const load = useCallback(async () => {
     try {

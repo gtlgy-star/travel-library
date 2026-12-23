@@ -27,14 +27,17 @@ export function Reader({
   startPage,
   shares,
   sharedId,
+  back,
 }: {
   source: Source
   summary: AlbumSummary
   startPage: number
   /** 본인 서재: 공유 스위치 */
   shares?: Shares | null
-  /** 공유 링크로 본 경우의 폴더 ID (서재로 돌아가기 없음) */
+  /** 공유 링크로 본 경우의 쪽 주소 앞부분 (예: '#/s/<폴더ID>'). 있으면 서재로 돌아가기 없음 */
   sharedId?: string
+  /** 공유 묶음에서 연 경우: 목록으로 돌아가기 */
+  back?: { href: string; label: string }
 }) {
   const [album, setAlbum] = useState<Album | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -216,7 +219,7 @@ export function Reader({
       history.replaceState(
         null,
         '',
-        sharedId ? `#/s/${encodeURIComponent(sharedId)}/${i}` : `#/album/${encodeURIComponent(album.id)}/${i}`,
+        sharedId ? `${sharedId}/${i}` : `#/album/${encodeURIComponent(album.id)}/${i}`,
       )
     })
     pf.on('changeOrientation', () => {
@@ -252,11 +255,11 @@ export function Reader({
       if (e.key === 'ArrowRight' || e.key === 'PageDown') flipRef.current?.flipNext()
       else if (e.key === 'ArrowLeft' || e.key === 'PageUp') flipRef.current?.flipPrev()
       else if (e.key === 'Home') flipRef.current?.turnToPage(0)
-      else if (e.key === 'Escape' && !document.fullscreenElement && !sharedId) location.hash = ''
+      else if (e.key === 'Escape' && !document.fullscreenElement && (back || !sharedId)) location.hash = back ? back.href : ''
     }
     window.addEventListener('keydown', on)
     return () => window.removeEventListener('keydown', on)
-  }, [zoom, output, help, sharedId])
+  }, [zoom, output, help, sharedId, back])
 
   // 쪽 위에서 한 번 누르기(메뉴 보이기/숨기기) · 두 번 누르기(크게 보기)
   const tap = useRef<{ x: number; y: number; t: number; type: string } | null>(null)
@@ -343,7 +346,12 @@ export function Reader({
     <div className={`reader${bars ? '' : ' bars-off'}`} ref={wrapRef}>
       <header className="reader-bar">
         <div className="bar-back">
-          {sharedId ? (
+          {back ? (
+            <a className="rbtn" href={back.href}>
+              <Icon name="back" />
+              {back.label}
+            </a>
+          ) : sharedId ? (
             <span className="shared-mark">여행 사진책</span>
           ) : (
             <a className="rbtn" href="#/">
