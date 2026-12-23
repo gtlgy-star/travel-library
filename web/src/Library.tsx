@@ -62,11 +62,18 @@ export function Library({
   const [region, setRegion] = useState<string | null>(null)
   const albums = index?.albums ?? []
   const years = useMemo(() => [...new Set(albums.map((a) => a.year))].sort((a, b) => b - a), [albums])
+  // 지역 목록은 고른 연도의 앨범에서만 (전체면 모든 앨범)
   const regions = useMemo(() => {
     const c = new Map<string, number>()
-    albums.forEach((a) => a.regions.forEach((r) => c.set(r, (c.get(r) ?? 0) + 1)))
+    albums
+      .filter((a) => year === null || a.year === year)
+      .forEach((a) => a.regions.forEach((r) => c.set(r, (c.get(r) ?? 0) + 1)))
     return [...c.entries()].sort((a, b) => b[1] - a[1]).map(([r]) => r)
-  }, [albums])
+  }, [albums, year])
+  const pickYear = (y: number | null) => {
+    setYear(y)
+    setRegion(null) // 연도를 바꾸거나 전체를 누르면 지역 선택도 풀기
+  }
   const shown = albums.filter((a) => (year === null || a.year === year) && (region === null || a.regions.includes(region)))
   const byYear = years
     .map((y) => [y, shown.filter((a) => a.year === y)] as const)
@@ -97,11 +104,11 @@ export function Library({
       {albums.length > 0 && (
         <nav className="filters">
           <div className="chips">
-            <button className={`chip ${year === null ? 'on' : ''}`} onClick={() => setYear(null)}>
+            <button className={`chip ${year === null && region === null ? 'on' : ''}`} onClick={() => pickYear(null)}>
               전체
             </button>
             {years.map((y) => (
-              <button key={y} className={`chip ${year === y ? 'on' : ''}`} onClick={() => setYear(year === y ? null : y)}>
+              <button key={y} className={`chip ${year === y ? 'on' : ''}`} onClick={() => pickYear(year === y ? null : y)}>
                 {y}
               </button>
             ))}
