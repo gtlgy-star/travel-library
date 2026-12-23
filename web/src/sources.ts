@@ -10,6 +10,8 @@ export interface Source {
   json<T>(path: string): Promise<T>
   image(path: string): Promise<string>
   download(path: string): Promise<string>
+  /** 파일 내용 (PDF 쪽 자르기용) */
+  bytes(path: string): Promise<ArrayBuffer>
 }
 
 const memo = new Map<string, Promise<string>>()
@@ -46,6 +48,11 @@ export class LocalSource implements Source {
   }
   async download(path: string) {
     return this.url(path)
+  }
+  async bytes(path: string) {
+    const r = await fetch(this.url(path))
+    if (!r.ok) throw new Error(`${path}: ${r.status}`)
+    return r.arrayBuffer()
   }
 }
 
@@ -250,6 +257,10 @@ export class DriveSource implements Source {
 
   async download(path: string) {
     return URL.createObjectURL(await this.blob(path))
+  }
+
+  async bytes(path: string) {
+    return (await this.blob(path)).arrayBuffer()
   }
 }
 

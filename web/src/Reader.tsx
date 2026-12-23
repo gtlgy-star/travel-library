@@ -2,6 +2,7 @@ import { PageFlip } from 'page-flip'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Source } from './sources'
 import type { Album, AlbumSummary, PageInfo } from './types'
+import { OutputDialog } from './Output'
 import { Zoom } from './Zoom'
 
 const PRELOAD_AHEAD = 4
@@ -12,7 +13,8 @@ export function Reader({ source, summary, startPage }: { source: Source; summary
   const [error, setError] = useState<string | null>(null)
   const [page, setPage] = useState(startPage)
   const [zoom, setZoom] = useState<{ path: string; place: string | null; when: string } | null>(null)
-  const [pdfBusy, setPdfBusy] = useState(false)
+  const [output, setOutput] = useState<'pdf' | 'print' | null>(null)
+  const [view, setView] = useState<number[]>([0])
   const wrapRef = useRef<HTMLDivElement>(null)
   const bookRef = useRef<HTMLDivElement>(null)
   const flipRef = useRef<PageFlip | null>(null)
@@ -142,7 +144,7 @@ export function Reader({ source, summary, startPage }: { source: Source; summary
   // 키보드
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
-      if (zoom) return
+      if (zoom || output) return
       if (e.key === 'ArrowRight' || e.key === 'PageDown') flipRef.current?.flipNext()
       else if (e.key === 'ArrowLeft' || e.key === 'PageUp') flipRef.current?.flipPrev()
       else if (e.key === 'Home') flipRef.current?.turnToPage(0)
@@ -150,29 +152,24 @@ export function Reader({ source, summary, startPage }: { source: Source; summary
     }
     window.addEventListener('keydown', on)
     return () => window.removeEventListener('keydown', on)
-  }, [zoom])
+  }, [zoom, output])
 
   const toggleFull = () => {
     if (document.fullscreenElement) document.exitFullscreen()
     else wrapRef.current?.requestFullscreen?.().catch(() => {})
   }
 
-  const openPdf = async () => {
-    if (!album?.pdf) return
-    setPdfBusy(true)
-    try {
-      const url = await source.download(`${base}/${album.pdf}`)
-      const a = document.createElement('a')
-      a.href = url
-      a.target = '_blank'
-      a.rel = 'noopener'
-      if (source.kind === 'drive') a.download = `${album.title}.pdf`
-      a.click()
-    } catch (e) {
-      setError(String((e as Error).message ?? e))
-    } finally {
-      setPdfBusy(false)
-    }
+  /** 지금 화면에 보이는 쪽 (펼침 보기면 2쪽) */
+  const visiblePages = (): number[] => {
+    const n = album?.pages.length ?? 0
+    if (!n) return [page]
+    if (flipRef.current?.getOrientation() === 'portrait' || page === 0) return [page]
+    const left = page % 2 === 1 ? page : page - 1
+    return [left, left + 1].filter((i) => i < n)
+  }
+  const openOutput = (m: 'pdf' | 'print') => {
+    setView(visiblePages())
+    setOutput(m)
   }
 
   const total = album?.pages.length ?? summary.page_count
@@ -190,8 +187,15 @@ export function Reader({ source, summary, startPage }: { source: Source; summary
         </div>
         <div className="head-actions">
           {album?.pdf && (
-            <button className="btn ghost" onClick={openPdf} disabled={pdfBusy}>
-              {pdfBusy ? 'PDF 준비 중…' : 'PDF'}
+            <button className="btn ghost tool" onClick={() => openOutput('pdf')} title="PDF 저장">
+              <span aria-hidden>⤓</span>
+              <span className="lbl">PDF</span>
+            </button>
+          )}
+          {album && (
+            <button className="btn ghost tool" onClick={() => openOutput('print')} title="인쇄">
+              <span aria-hidden>⎙</span>
+              <span className="lbl">인쇄</span>
             </button>
           )}
           <button className="btn ghost" onClick={toggleFull} title="전체 화면">
@@ -212,6 +216,9 @@ export function Reader({ source, summary, startPage }: { source: Source; summary
           ›
         </button>
       </div>
+      {output && album && (
+        <OutputDialog mode={output} source={source} album={album} base={base} visible={view} onClose={() => setOutput(null)} />
+      )}
       {zoom && <Zoom source={source} {...zoom} onClose={() => setZoom(null)} />}
     </div>
   )
