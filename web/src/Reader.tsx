@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Source } from './sources'
 import type { Album, AlbumSummary, PageInfo } from './types'
 import { OutputDialog } from './Output'
+import { pagesName } from './range'
 import { Zoom } from './Zoom'
 
 const PRELOAD_AHEAD = 4
@@ -15,6 +16,7 @@ export function Reader({ source, summary, startPage }: { source: Source; summary
   const [zoom, setZoom] = useState<{ path: string; place: string | null; when: string } | null>(null)
   const [output, setOutput] = useState<'pdf' | 'print' | null>(null)
   const [view, setView] = useState<number[]>([0])
+  const [portrait, setPortrait] = useState(false)
   const wrapRef = useRef<HTMLDivElement>(null)
   const bookRef = useRef<HTMLDivElement>(null)
   const flipRef = useRef<PageFlip | null>(null)
@@ -128,7 +130,9 @@ export function Reader({ source, summary, startPage }: { source: Source; summary
       preloadAround(e.data)
       history.replaceState(null, '', `#/album/${encodeURIComponent(album.id)}/${e.data}`)
     })
+    setPortrait(pf.getOrientation() === 'portrait')
     pf.on('changeOrientation', () => {
+      setPortrait(pf.getOrientation() === 'portrait')
       requested.current.clear()
       preloadAround(pf.getCurrentPageIndex())
     })
@@ -163,7 +167,7 @@ export function Reader({ source, summary, startPage }: { source: Source; summary
   const visiblePages = (): number[] => {
     const n = album?.pages.length ?? 0
     if (!n) return [page]
-    if (flipRef.current?.getOrientation() === 'portrait' || page === 0) return [page]
+    if (portrait || page === 0) return [page]
     const left = page % 2 === 1 ? page : page - 1
     return [left, left + 1].filter((i) => i < n)
   }
@@ -182,7 +186,7 @@ export function Reader({ source, summary, startPage }: { source: Source; summary
         <div className="reader-title">
           <strong>{summary.title}</strong>
           <span className="dim">
-            {page + 1} / {total}
+            {pagesName(visiblePages(), total)} <span className="of">/ {total - 1}</span>
           </span>
         </div>
         <div className="head-actions">

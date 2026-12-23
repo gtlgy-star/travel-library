@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { parseRange, rangeLabel } from './range'
+import { pagesName, parseRange, rangeLabel } from './range'
 import type { Source } from './sources'
 import type { Album } from './types'
 
@@ -125,7 +125,7 @@ export function OutputDialog({
     return () => window.removeEventListener('afterprint', done)
   }, [])
 
-  const viewLabel = visible.length > 1 ? `${visible[0] + 1}–${visible[visible.length - 1] + 1}쪽` : `${visible[0] + 1}쪽`
+  const viewLabel = pagesName(visible, total)
 
   const savePdf = async (idx: number[]) => {
     if (!album.pdf) throw new Error('이 앨범에는 PDF 가 없습니다')
@@ -205,7 +205,7 @@ export function OutputDialog({
           <span className="out-label">범위</span>
           <div className="chips">
             <button className={`chip small${scope === 'all' ? ' on' : ''}`} onClick={() => setScope('all')}>
-              전체 ({total}쪽)
+              전체 (표지~{total - 1})
             </button>
             <button className={`chip small${scope === 'view' ? ' on' : ''}`} onClick={() => setScope('view')}>
               현재 화면 ({viewLabel})
@@ -222,7 +222,7 @@ export function OutputDialog({
               className="out-input"
               autoFocus
               inputMode="text"
-              placeholder="예: 1-5, 8, 12-15"
+              placeholder="예: 1-5, 8, 12-15 (표지는 0)"
               value={text}
               onChange={(e) => setText(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && run()}
