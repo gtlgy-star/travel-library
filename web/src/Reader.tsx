@@ -5,6 +5,7 @@ import { pagesName } from './range'
 import { ShareSwitch, type Shares } from './Share'
 import type { Source } from './sources'
 import type { Album, AlbumSummary, PageInfo } from './types'
+import { Icon } from './Icons'
 import { Zoom } from './Zoom'
 
 const PRELOAD_AHEAD = 4
@@ -40,7 +41,10 @@ export function Reader({
   const [page, setPage] = useState(startPage)
   const [mode, setModeState] = useState<Mode>(savedMode)
   const [bars, setBars] = useState(true)
-  const [help, setHelp] = useState(() => !localStorage.getItem(HELP_KEY))
+  const [landLock, setLandLock] = useState(false) // 가로로 보기 버튼으로 화면을 가로로 고정했는지
+  const [rotateHint, setRotateHint] = useState(false) // 화면을 못 돌리는 기기(아이폰)에서 띄우는 안내
+  // 처음 온 사람: 짧은 안내('first'), 도움말 버튼: 전체 안내('full')
+  const [help, setHelp] = useState<'first' | 'full' | null>(() => (localStorage.getItem(HELP_KEY) ? null : 'first'))
   const [zoom, setZoom] = useState<{ paths: string[]; place: string | null; when: string; pages?: number[] } | null>(null)
   const [output, setOutput] = useState<'pdf' | 'print' | null>(null)
   const [view, setView] = useState<number[]>([0])
@@ -112,8 +116,9 @@ export function Reader({
     if (!st || !album) return
     const ratio = (album.page_width / album.page_height) * mode
     const fit = () => {
-      const w = st.clientWidth - 8
-      const h = st.clientHeight - 8
+      const cs = getComputedStyle(st)
+      const w = st.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)
+      const h = st.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom)
       setWrapW(Math.max(200, Math.floor(Math.min(w, h * ratio))))
     }
     fit()
@@ -276,6 +281,40 @@ export function Reader({
     if (d.type === 'touch') single.current = window.setTimeout(() => setBars((b) => !b), 330)
   }
 
+  // 가로로 보기: 안드로이드 등은 전체 화면 + 가로 고정, 아이폰처럼 못 돌리면 돌려 달라고 안내
+  const goLandscape = async () => {
+    const so = screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> }
+    try {
+      if (!so?.lock) throw new Error('no lock')
+      if (!document.fullscreenElement) await wrapRef.current?.requestFullscreen?.()
+      await so.lock('landscape')
+      setLandLock(true)
+      setModeState(2)
+    } catch {
+      if (document.fullscreenElement && !landLock) document.exitFullscreen().catch(() => {})
+      setRotateHint(true)
+    }
+  }
+  const goPortrait = () => {
+    try { screen.orientation?.unlock?.() } catch { /* 무시 */ }
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {})
+    setLandLock(false)
+  }
+  useEffect(() => {
+    const onFs = () => { if (!document.fullscreenElement) setLandLock(false) }
+    document.addEventListener('fullscreenchange', onFs)
+    return () => document.removeEventListener('fullscreenchange', onFs)
+  }, [])
+  // 안내는 실제로 가로가 되거나 4초 지나면 닫는다
+  useEffect(() => {
+    if (!rotateHint) return
+    const mq = window.matchMedia('(orientation: landscape)')
+    const off = () => mq.matches && setRotateHint(false)
+    mq.addEventListener('change', off)
+    const t = setTimeout(() => setRotateHint(false), 4500)
+    return () => { mq.removeEventListener('change', off); clearTimeout(t) }
+  }, [rotateHint])
+
   const toggleFull = () => {
     if (document.fullscreenElement) document.exitFullscreen()
     else wrapRef.current?.requestFullscreen?.().catch(() => {})
@@ -288,48 +327,73 @@ export function Reader({
 
   const closeHelp = () => {
     localStorage.setItem(HELP_KEY, '1')
-    setHelp(false)
+    setHelp(null)
   }
 
   const vis = visiblePages()
   const atStart = vis[0] <= 0
   const atEnd = vis[vis.length - 1] >= total - 1
+  // 두 쪽 보기에서 표지·뒤표지가 홀로 보일 때는 가운데로
+  const shift = mode === 2 && vis.length === 1 ? (vis[0] === 0 ? '-25%' : vis[0] === total - 1 ? '25%' : '') : ''
+  const pageLabel = total ? `${pagesName(vis, total)}` : ''
+  const prev = () => flipRef.current?.flipPrev()
+  const next = () => flipRef.current?.flipNext()
 
   return (
     <div className={`reader${bars ? '' : ' bars-off'}`} ref={wrapRef}>
       <header className="reader-bar">
-        {sharedId ? (
-          <span className="shared-mark dim">여행 사진책</span>
-        ) : (
-          <a className="btn ghost" href="#/">
-            ← 서재
-          </a>
-        )}
+        <div className="bar-back">
+          {sharedId ? (
+            <span className="shared-mark">여행 사진책</span>
+          ) : (
+            <a className="rbtn" href="#/">
+              <Icon name="back" />
+              서재
+            </a>
+          )}
+        </div>
         <div className="reader-title">
           <strong>{summary.title}</strong>
-          <span className="dim">
-            {pagesName(vis, total)} <span className="of">/ {total - 1}</span>
+          <span>
+            {pageLabel} <span className="of">/ {total - 1}쪽</span>
           </span>
         </div>
-        <div className="head-actions">
+        <div className="bar-actions">
           {shares && <ShareSwitch shares={shares} album={summary} compact />}
-          <button className="btn ghost help-btn" onClick={() => setHelp(true)} title="보는 방법">
-            ? <span className="lbl">도움말</span>
+          <button className="rbtn" onClick={() => setHelp('full')}>
+            <Icon name="help" />
+            도움말
           </button>
-          {canFullscreen && (
-            <button className="btn ghost" onClick={toggleFull} title="전체 화면" aria-label="전체 화면">
-              ⛶
+          {landLock ? (
+            <button className="rbtn" onClick={goPortrait}>
+              <Icon name="rotate" />
+              세로로 보기
+            </button>
+          ) : (
+            <button className="rbtn land-btn" onClick={goLandscape}>
+              <Icon name="rotate" />
+              가로로 보기
+            </button>
+          )}
+          {canFullscreen && !landLock && (
+            <button className="rbtn icon-only full-btn" onClick={toggleFull} title="전체 화면" aria-label="전체 화면">
+              <Icon name="full" />
+              <span className="lbl">전체 화면</span>
             </button>
           )}
         </div>
       </header>
-      {error && <p className="error pad">{error}</p>}
-      {!album && !error && <p className="dim pad">사진책을 펼치는 중…</p>}
 
-      <div className="stage" ref={stageRef}>
+      <div
+        className="stage"
+        ref={stageRef}
+        style={wrapW ? ({ '--bw': `${shift ? wrapW / 2 : wrapW}px` } as React.CSSProperties) : undefined}
+      >
+        {error && <p className="error pad">{error}</p>}
+        {!album && !error && <p className="dim pad">사진책을 펼치는 중…</p>}
         <div
           className="book-wrap"
-          style={wrapW ? { width: wrapW } : undefined}
+          style={wrapW ? { width: wrapW, transform: shift ? `translateX(${shift})` : undefined } : undefined}
           onPointerDown={onPointerDown}
           onPointerUp={onPointerUp}
         >
@@ -337,25 +401,40 @@ export function Reader({
         </div>
         {album && (
           <>
-            <button
-              className={`turn prev${atStart ? ' off' : ''}`}
-              onClick={() => flipRef.current?.flipPrev()}
-              aria-label="이전 쪽으로 넘기기"
-              title="이전 쪽"
-            >
-              <svg viewBox="0 0 24 24" width="55%" height="55%" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            <button className="turn prev" onClick={prev} disabled={atStart} aria-label="이전 쪽" title="이전 쪽">
+              <Icon name="prev" />
             </button>
             <button
-              className={`turn next${atEnd ? ' off' : ''}${page === 0 ? ' hint' : ''}`}
-              onClick={() => flipRef.current?.flipNext()}
-              aria-label="다음 쪽으로 넘기기"
+              className={`turn next${page === 0 ? ' hint' : ''}`}
+              onClick={next}
+              disabled={atEnd}
+              aria-label="다음 쪽"
               title="다음 쪽"
             >
-              <svg viewBox="0 0 24 24" width="55%" height="55%" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+              <Icon name="next" />
             </button>
           </>
         )}
+        {!bars && (
+          <button className="menu-show" onClick={() => setBars(true)}>
+            <Icon name="menu" />
+            메뉴 보기
+          </button>
+        )}
       </div>
+
+      {album && (
+        <div className="turn-row">
+          <button className="turn-big" onClick={prev} disabled={atStart}>
+            <Icon name="prev" />
+            이전 쪽
+          </button>
+          <button className={`turn-big${page === 0 ? ' hint' : ''}`} onClick={next} disabled={atEnd}>
+            다음 쪽
+            <Icon name="next" />
+          </button>
+        </div>
+      )}
 
       {album && (
         <footer className="reader-foot">
@@ -367,6 +446,7 @@ export function Reader({
               max={total - 1}
               value={page}
               aria-label="쪽 이동"
+              aria-valuetext={pageLabel}
               onChange={(e) => {
                 const v = Number(e.target.value)
                 pageRef.current = v
@@ -380,64 +460,103 @@ export function Reader({
           <div className="tools">
             <div className="seg" role="group" aria-label="보는 방식">
               <button className={mode === 1 ? 'on' : ''} onClick={() => setMode(1)} aria-pressed={mode === 1}>
-                <span className="ico one" aria-hidden />
-                한 쪽씩 보기
+                <Icon name="one" />
+                <span className="l-full">한 쪽씩 보기</span>
+                <span className="l-short">한 쪽씩</span>
               </button>
               <button className={mode === 2 ? 'on' : ''} onClick={() => setMode(2)} aria-pressed={mode === 2}>
-                <span className="ico two" aria-hidden />
-                두 쪽씩 모아 보기
+                <Icon name="two" />
+                <span className="l-full">두 쪽씩 모아 보기</span>
+                <span className="l-short">두 쪽씩</span>
               </button>
             </div>
             <button className="tool-btn" onClick={openPageZoom}>
-              <span aria-hidden>🔍</span>
+              <Icon name="zoom" />
               크게 보기
             </button>
             {album.pdf && (
               <button className="tool-btn" onClick={() => openOutput('pdf')}>
-                <span aria-hidden>⤓</span>
+                <Icon name="download" />
                 PDF로 다운로드
               </button>
             )}
             <button className="tool-btn" onClick={() => openOutput('print')}>
-              <span aria-hidden>🖨</span>
+              <Icon name="print" />
               인쇄
             </button>
           </div>
         </footer>
       )}
 
-      {help && album && (
-        <div className="out-backdrop" onClick={closeHelp}>
-          <div className="out-dlg help" role="dialog" aria-label="보는 방법" onClick={(e) => e.stopPropagation()}>
-            <h3>이렇게 보세요</h3>
-            <ul>
-              <li>
-                <b>쪽 넘기기</b> — 책장을 옆으로 밀거나, 양옆의 <span className="key">‹</span> <span className="key">›</span>{' '}
-                버튼을 누르세요. 아래 막대를 끌면 원하는 쪽으로 바로 갑니다.
-              </li>
-              <li>
-                <b>크게 보기</b> — 쪽을 <b>두 번 톡톡</b> 누르거나 아래 <span className="key">🔍 크게 보기</span>를 누르세요. 두
-                손가락으로 더 키울 수 있습니다.
-              </li>
-              <li>
-                <b>사진 원본</b> — 사진을 한 번 누르면 원래 사진이 크게 열립니다.
-              </li>
-              <li>
-                <b>보는 방식</b> — 아래 <span className="key">한 쪽씩 보기</span>는 한 쪽을 크게,{' '}
-                <span className="key">두 쪽씩 모아 보기</span>는 책처럼 펼쳐 보여 줍니다. 휴대폰을 가로로 돌리면 두 쪽씩 모아
-                보여 줍니다.
-              </li>
-              <li>
-                <b>메뉴 숨기기</b> — 휴대폰에서는 화면을 한 번 누르면 위·아래 메뉴가 숨겨지고, 다시 누르면 나타납니다.
-              </li>
-              <li>
-                <b>저장·인쇄</b> — <span className="key">⤓ PDF로 다운로드</span>, <span className="key">🖨 인쇄</span>에서 전체나
-                원하는 쪽만 고를 수 있습니다.
-              </li>
-            </ul>
+      {rotateHint && (
+        <div className="rotate-hint" role="status" onClick={() => setRotateHint(false)}>
+          <Icon name="rotate" />
+          <strong>휴대폰을 옆으로 돌려 주세요</strong>
+          <span>돌려도 그대로면 화면 회전 잠금을 꺼 주세요.</span>
+        </div>
+      )}
+
+      {help === 'first' && album && (
+        <div className="out-backdrop light" onClick={closeHelp}>
+          <div className="out-dlg help first" role="dialog" aria-label="사진책 보기" onClick={(e) => e.stopPropagation()}>
+            <div className="out-body">
+              <h3>사진책 보기</h3>
+              <p>
+                <span className="key">다음 쪽 ›</span> 버튼을 누르거나 책장을 옆으로 밀면 넘어가요.
+              </p>
+              <p>
+                더 크게 보려면 <span className="key">크게 보기</span>를 누르세요.
+              </p>
+            </div>
             <div className="out-actions">
               <button className="btn primary" onClick={closeHelp}>
-                시작하기
+                책 보기
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {help === 'full' && album && (
+        <div className="out-backdrop" onClick={closeHelp}>
+          <div className="out-dlg help" role="dialog" aria-label="도움말" onClick={(e) => e.stopPropagation()}>
+            <div className="out-head">
+              <h3>도움말</h3>
+              <button className="out-x" onClick={closeHelp} aria-label="닫기">
+                ×
+              </button>
+            </div>
+            <div className="out-body">
+              <ul>
+                <li>
+                  <b>쪽 넘기기</b> — <span className="key">다음 쪽 ›</span> 버튼을 누르거나 책장을 옆으로 밀어요.
+                </li>
+                <li>
+                  <b>원하는 쪽으로</b> — 아래 막대를 끌면 바로 가요.
+                </li>
+                <li>
+                  <b>크게 보기</b> — <span className="key">크게 보기</span>를 누르거나 쪽을 두 번 톡톡 눌러요. 두 손가락으로 벌리면
+                  더 커져요.
+                </li>
+                <li>
+                  <b>사진 원본</b> — 사진을 한 번 누르면 원래 사진이 열려요.
+                </li>
+                <li>
+                  <b>보는 방식</b> — <span className="key">한 쪽씩 보기</span>는 한 쪽을 크게,{' '}
+                  <span className="key">두 쪽씩 모아 보기</span>는 책처럼 펼쳐 보여 줘요.
+                </li>
+                <li>
+                  <b>메뉴 숨기기</b> — 휴대폰에서 쪽을 한 번 누르면 메뉴가 숨고, <span className="key">메뉴 보기</span>를 누르면
+                  다시 나와요.
+                </li>
+                <li>
+                  <b>저장·인쇄</b> — <span className="key">PDF로 다운로드</span>, <span className="key">인쇄</span>에서 전체나
+                  원하는 쪽만 고를 수 있어요.
+                </li>
+              </ul>
+            </div>
+            <div className="out-actions">
+              <button className="btn primary" onClick={closeHelp}>
+                닫기
               </button>
             </div>
           </div>
@@ -453,7 +572,8 @@ export function Reader({
           paths={zoom.paths}
           place={zoom.place}
           when={zoom.when}
-          caption={zoom.pages ? `${pagesName(zoom.pages, total)} · 두 손가락이나 두 번 톡톡으로 확대` : undefined}
+          title={zoom.pages ? pagesName(zoom.pages, total) : undefined}
+          caption={zoom.pages ? '두 손가락으로 벌리면 더 크게 볼 수 있어요.' : undefined}
           onSwipe={
             zoom.pages && album
               ? (dir) => {

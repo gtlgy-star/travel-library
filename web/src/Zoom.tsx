@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Icon } from './Icons'
 import type { Source } from './sources'
 
 /**
@@ -11,6 +12,7 @@ export function Zoom({
   place,
   when,
   caption,
+  title,
   onSwipe,
   onClose,
 }: {
@@ -19,6 +21,8 @@ export function Zoom({
   place: string | null
   when: string
   caption?: string
+  /** 위쪽에 보일 이름 (예: 5–6쪽) */
+  title?: string
   onSwipe?: (dir: 1 | -1) => void
   onClose: () => void
 }) {
@@ -102,9 +106,13 @@ export function Zoom({
   const n = paths.length
   return (
     <div className="zoom" onClick={(e) => e.target === e.currentTarget && t.s === 1 && onClose()}>
-      <button className="zoom-close" onClick={onClose} aria-label="닫기">
-        ×
-      </button>
+      <div className="zoom-top">
+        <span>{title}</span>
+        <button className="zoom-close" onClick={onClose}>
+          <Icon name="close" />
+          닫기
+        </button>
+      </div>
       {!urls && <p className="dim">크게 보는 그림을 불러오는 중…</p>}
       {urls && urls.length > 0 && (
         <div
@@ -124,10 +132,10 @@ export function Zoom({
       {onSwipe && (
         <>
           <button className="zoom-nav prev" onClick={() => onSwipe(-1)} aria-label="앞 쪽">
-            <svg viewBox="0 0 24 24" width="55%" height="55%" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            <Icon name="prev" />
           </button>
           <button className="zoom-nav next" onClick={() => onSwipe(1)} aria-label="뒤 쪽">
-            <svg viewBox="0 0 24 24" width="55%" height="55%" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            <Icon name="next" />
           </button>
         </>
       )}

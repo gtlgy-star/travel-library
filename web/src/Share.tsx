@@ -166,12 +166,14 @@ function ShareDialog({ title, year, url, onClose }: { title: string; year: strin
             ×
           </button>
         </div>
+        <div className="out-body">
         <p className="out-note dim" style={{ marginTop: 0 }}>
           ‘{title}’ 한 권만 볼 수 있는 링크입니다. 받은 사람은 로그인 없이 넘겨 보고, PDF 저장·인쇄도 할 수 있습니다.
         </p>
         <div className="share-msg">
           <strong>{message}</strong>
           <span>{url}</span>
+        </div>
         </div>
         <div className="out-actions">
           {canShare && (
@@ -186,7 +188,7 @@ function ShareDialog({ title, year, url, onClose }: { title: string; year: strin
             {copied ? '복사했어요 ✓' : '글과 링크 복사'}
           </button>
         </div>
-        <p className="out-note dim">스위치를 끄면 이 링크는 바로 막힙니다. 다시 켜면 같은 링크가 다시 열립니다.</p>
+        <p className="out-note dim share-foot">스위치를 끄면 이 링크는 바로 막힙니다. 다시 켜면 같은 링크가 다시 열립니다.</p>
       </div>
     </div>
   )

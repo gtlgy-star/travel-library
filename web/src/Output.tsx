@@ -189,7 +189,7 @@ export function OutputDialog({
   }
 
   const sheets = parsed.idx ? chunk(parsed.idx, per) : []
-  const k = 150 / Math.max(lay.w + MARGIN * 2, lay.h + MARGIN * 2) // 미리보기: mm → px
+  const k = (window.innerWidth < 500 ? 105 : 140) / Math.max(lay.w + MARGIN * 2, lay.h + MARGIN * 2) // 미리보기: mm → px
 
   return (
     <div className="out-backdrop" onClick={() => !busy && onClose()}>
@@ -201,17 +201,18 @@ export function OutputDialog({
           </button>
         </div>
 
+        <div className="out-body">
         <div className="out-row">
           <span className="out-label">범위</span>
           <div className="chips">
             <button className={`chip small${scope === 'all' ? ' on' : ''}`} onClick={() => setScope('all')}>
-              전체 (표지~{total - 1})
+              전체 (표지~{total - 1}쪽)
             </button>
             <button className={`chip small${scope === 'view' ? ' on' : ''}`} onClick={() => setScope('view')}>
-              현재 화면 ({viewLabel})
+              {visible.length > 1 ? '현재 두 쪽' : '현재 쪽'} ({viewLabel})
             </button>
             <button className={`chip small${scope === 'custom' ? ' on' : ''}`} onClick={() => setScope('custom')}>
-              지정 쪽
+              쪽 지정
             </button>
           </div>
         </div>
@@ -311,6 +312,7 @@ export function OutputDialog({
         )}
 
         {(error || parsed.err) && <p className="out-error">{error || parsed.err}</p>}
+        </div>
 
         <div className="out-actions">
           <button className="btn ghost" onClick={onClose} disabled={!!busy}>
