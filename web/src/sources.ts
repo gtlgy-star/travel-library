@@ -1,6 +1,7 @@
 /**
  * 앨범 데이터 읽기.
  *  - DriveSource : Google Drive 의 'Travel Library' 폴더 (로그인한 본인만 접근). 배포용.
+ *  - PublicSource: 공유 링크로 연 앨범 폴더 하나 (로그인 없이, 공유가 켜진 동안만).
  *  - LocalSource : 같은 서버의 /library 경로 (개발용, `npm run dev` 가 data/library 를 보여 줌).
  * 이미지는 blob URL 로 만들어 메모리에 두고, Drive 이미지는 Cache Storage 에도 저장해 다음 방문 때 다시 받지 않는다.
  */
@@ -101,19 +102,105 @@ function loadGis(): Promise<void> {
   })
 }
 
-export class DriveSource implements Source {
+/**
+ * Drive 폴더 하나를 뿌리로 삼아 경로("pages/p001.webp")로 파일을 찾는 공통 부분.
+ * 요청 방법(로그인 토큰 / 공개 API 키)과 뿌리 폴더만 하위 클래스가 정한다.
+ */
+abstract class DriveBase implements Source {
   kind = 'drive' as const
+  private folders = new Map<string, Promise<Map<string, DriveFile>>>()
+  protected abstract api(url: string, init?: RequestInit): Promise<Response>
+  protected abstract root(): Promise<string>
+  protected abstract memoKey: string
+
+  private list(folderId: string): Promise<Map<string, DriveFile>> {
+    if (!this.folders.has(folderId)) {
+      const p = (async () => {
+        const out = new Map<string, DriveFile>()
+        let pageToken = ''
+        do {
+          const q = encodeURIComponent(`'${folderId}' in parents and trashed=false`)
+          const fields = encodeURIComponent('nextPageToken,files(id,name,mimeType,md5Checksum,modifiedTime)')
+          const r = await this.api(`${API}/files?q=${q}&fields=${fields}&pageSize=1000&pageToken=${pageToken}`)
+          const data = await r.json()
+          for (const f of data.files as DriveFile[]) out.set(f.name, f)
+          pageToken = data.nextPageToken || ''
+        } while (pageToken)
+        return out
+      })()
+      p.catch(() => this.folders.delete(folderId))
+      this.folders.set(folderId, p)
+    }
+    return this.folders.get(folderId)!
+  }
+
+  protected clearListings() {
+    this.folders.clear()
+  }
+
+  protected async resolve(path: string): Promise<DriveFile> {
+    let folder = await this.root()
+    const parts = path.split('/').filter((x) => x && x !== '.')
+    for (let i = 0; i < parts.length; i++) {
+      const f = (await this.list(folder)).get(parts[i])
+      if (!f) throw new Error(`없는 파일: ${path}`)
+      if (i === parts.length - 1) return f
+      folder = f.id
+    }
+    throw new Error(path)
+  }
+
+  async json<T>(path: string): Promise<T> {
+    const f = await this.resolve(path)
+    const r = await this.api(`${API}/files/${f.id}?alt=media`)
+    return r.json()
+  }
+
+  private async blob(path: string): Promise<Blob> {
+    const f = await this.resolve(path)
+    const key = `https://drive-cache.local/${f.id}/${f.md5Checksum || f.modifiedTime || ''}`
+    const cache = 'caches' in window ? await caches.open('tpb-images-v1') : null
+    const hit = cache && (await cache.match(key))
+    if (hit) return hit.blob()
+    const r = await this.api(`${API}/files/${f.id}?alt=media`)
+    const b = await r.blob()
+    cache?.put(key, new Response(b, { headers: { 'Content-Type': b.type } })).catch(() => {})
+    return b
+  }
+
+  image(path: string) {
+    const key = `${this.memoKey}:${path}`
+    if (!memo.has(key)) {
+      const p = this.blob(path).then((b) => URL.createObjectURL(b))
+      p.catch(() => memo.delete(key))
+      memo.set(key, p)
+    }
+    return memo.get(key)!
+  }
+
+  async download(path: string) {
+    return URL.createObjectURL(await this.blob(path))
+  }
+
+  async bytes(path: string) {
+    return (await this.blob(path)).arrayBuffer()
+  }
+}
+
+/** 본인 서재: 로그인한 Google 계정의 'Travel Library' 폴더. 앨범 공유를 켜고 끌 수도 있다. */
+export class DriveSource extends DriveBase {
+  protected memoKey = 'drive'
   private token: string | null = null
   private expires = 0
   private client: { requestAccessToken(o?: { prompt?: string }): void } | null = null
   private pending: { resolve: (t: string) => void; reject: (e: Error) => void } | null = null
-  private folders = new Map<string, Promise<Map<string, DriveFile>>>()
   private rootId: Promise<string> | null = null
   private clientId: string
   private scope: string
   private rootName: string
 
   constructor(clientId: string, scope: string, rootName: string) {
+    super()
     this.clientId = clientId
     this.scope = scope
     this.rootName = rootName
@@ -167,101 +254,106 @@ export class DriveSource implements Source {
     sessionStorage.removeItem(TOKEN_KEY)
   }
 
-  private async authFetch(url: string): Promise<Response> {
+  protected async api(url: string, init: RequestInit = {}): Promise<Response> {
     if (!this.signedIn) await this.signIn(false)
-    let r = await fetch(url, { headers: { Authorization: `Bearer ${this.token}` } })
+    const go = () => fetch(url, { ...init, headers: { ...(init.headers || {}), Authorization: `Bearer ${this.token}` } })
+    let r = await go()
     if (r.status === 401) {
       await this.signIn(false)
-      r = await fetch(url, { headers: { Authorization: `Bearer ${this.token}` } })
+      r = await go()
     }
     if (!r.ok) throw new Error(`Drive 오류 ${r.status}`)
     return r
   }
 
-  private list(folderId: string): Promise<Map<string, DriveFile>> {
-    if (!this.folders.has(folderId)) {
-      this.folders.set(
-        folderId,
-        (async () => {
-          const out = new Map<string, DriveFile>()
-          let pageToken = ''
-          do {
-            const q = encodeURIComponent(`'${folderId}' in parents and trashed=false`)
-            const fields = encodeURIComponent('nextPageToken,files(id,name,mimeType,md5Checksum,modifiedTime)')
-            const r = await this.authFetch(`${API}/files?q=${q}&fields=${fields}&pageSize=1000&pageToken=${pageToken}`)
-            const data = await r.json()
-            for (const f of data.files as DriveFile[]) out.set(f.name, f)
-            pageToken = data.nextPageToken || ''
-          } while (pageToken)
-          return out
-        })(),
-      )
-    }
-    return this.folders.get(folderId)!
-  }
-
-  private root(): Promise<string> {
+  protected root(): Promise<string> {
     if (!this.rootId) {
-      this.rootId = (async () => {
+      const p = (async () => {
         const q = encodeURIComponent(`name='${this.rootName.replace(/'/g, "\\'")}' and mimeType='${FOLDER}' and trashed=false`)
-        const r = await this.authFetch(`${API}/files?q=${q}&fields=files(id,name)&spaces=drive`)
+        const r = await this.api(`${API}/files?q=${q}&fields=files(id,name)&spaces=drive`)
         const files = (await r.json()).files as DriveFile[]
         if (!files.length) throw new Error(`Drive 에 '${this.rootName}' 폴더가 없습니다`)
         return files[0].id
       })()
+      p.catch(() => (this.rootId = null))
+      this.rootId = p
     }
     return this.rootId
   }
 
-  private async resolve(path: string): Promise<DriveFile> {
-    let folder = await this.root()
-    const parts = path.split('/')
-    for (let i = 0; i < parts.length; i++) {
-      const f = (await this.list(folder)).get(parts[i])
-      if (!f) throw new Error(`없는 파일: ${path}`)
-      if (i === parts.length - 1) return f
-      folder = f.id
-    }
-    throw new Error(path)
-  }
-
   /** 서재 목록·앨범 정보는 매번 새로 (새 앨범 자동 반영) */
   async json<T>(path: string): Promise<T> {
-    if (path === 'albums.json') this.folders.clear()
-    const f = await this.resolve(path)
-    const r = await this.authFetch(`${API}/files/${f.id}?alt=media`)
-    return r.json()
+    if (path === 'albums.json') this.clearListings()
+    return super.json<T>(path)
   }
 
-  private async blob(path: string): Promise<Blob> {
-    const f = await this.resolve(path)
-    const key = `https://drive-cache.local/${f.id}/${f.md5Checksum || f.modifiedTime || ''}`
-    const cache = 'caches' in window ? await caches.open('tpb-images-v1') : null
-    const hit = cache && (await cache.match(key))
-    if (hit) return hit.blob()
-    const r = await this.authFetch(`${API}/files/${f.id}?alt=media`)
-    const b = await r.blob()
-    cache?.put(key, new Response(b, { headers: { 'Content-Type': b.type } })).catch(() => {})
-    return b
+  // ------------------------------------------------ 앨범 공유 (링크가 있는 사람 보기)
+
+  /** 앨범 폴더의 Drive ID (공유 링크에 들어감) */
+  async folderId(folder: string): Promise<string> {
+    return (await this.resolve(folder)).id
   }
 
-  image(path: string) {
-    const key = `drive:${path}`
-    if (!memo.has(key)) {
-      const p = this.blob(path).then((b) => URL.createObjectURL(b))
-      p.catch(() => memo.delete(key))
-      memo.set(key, p)
+  /** 지금 링크 공유가 켜진 폴더 ID 목록 */
+  async sharedFolders(): Promise<Set<string>> {
+    const q = encodeURIComponent(`mimeType='${FOLDER}' and visibility='anyoneWithLink' and trashed=false`)
+    const r = await this.api(`${API}/files?q=${q}&fields=files(id)&pageSize=1000&spaces=drive`)
+    return new Set(((await r.json()).files as DriveFile[]).map((f) => f.id))
+  }
+
+  /** 공유 켜기/끄기. 폴더에 건 권한은 안의 파일(나중에 고친 쪽 포함)에 그대로 이어진다. */
+  async setShared(folderId: string, on: boolean): Promise<void> {
+    if (on) {
+      await this.api(`${API}/files/${folderId}/permissions?fields=id`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type: 'anyone', role: 'reader', allowFileDiscovery: false }),
+      })
+    } else {
+      try {
+        await this.api(`${API}/files/${folderId}/permissions/anyoneWithLink`, { method: 'DELETE' })
+      } catch (e) {
+        if (!String((e as Error).message).includes('404')) throw e // 이미 꺼져 있음
+      }
     }
-    return memo.get(key)!
+  }
+}
+
+/** 공유 링크로 연 앨범: 로그인 없이, 공유가 켜진 앨범 폴더 하나만 읽는다 (공개 API 키). */
+export class PublicSource extends DriveBase {
+  protected memoKey: string
+  private folder: string
+  private key: string
+
+  constructor(folderId: string, key: string) {
+    super()
+    this.folder = folderId
+    this.key = key
+    this.memoKey = `pub:${folderId}`
   }
 
-  async download(path: string) {
-    return URL.createObjectURL(await this.blob(path))
+  protected async api(url: string): Promise<Response> {
+    const r = await fetch(`${url}${url.includes('?') ? '&' : '?'}key=${encodeURIComponent(this.key)}`)
+    if (r.status === 403 || r.status === 404) throw new Error('공유가 끝났거나 없는 앨범입니다')
+    if (!r.ok) throw new Error(`Drive 오류 ${r.status}`)
+    return r
   }
 
-  async bytes(path: string) {
-    return (await this.blob(path)).arrayBuffer()
+  protected async root() {
+    return this.folder
   }
+}
+
+/** 공유 링크(#/s/<폴더ID>)용 Source. 개발용 로컬 모드에서는 #/s/<앨범 폴더 경로> 로 같은 화면을 본다. */
+export function makeSharedSource(id: string): Source {
+  const params = new URLSearchParams(location.search)
+  const local = import.meta.env.VITE_LOCAL_LIBRARY as string | undefined
+  if (params.has('local') || (local && !import.meta.env.VITE_GOOGLE_CLIENT_ID)) {
+    return new LocalSource(`${local || `${import.meta.env.BASE_URL}library`}/${id}`)
+  }
+  const key = import.meta.env.VITE_GOOGLE_API_KEY as string | undefined
+  if (!key) throw new Error('공유 보기 설정(VITE_GOOGLE_API_KEY)이 없습니다')
+  return new PublicSource(id, key)
 }
 
 export function makeSource(): Source {

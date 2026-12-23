@@ -41,6 +41,8 @@ jobs:
           VITE_GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
           VITE_DRIVE_FOLDER: Travel Library
           VITE_DRIVE_SCOPE: ${{ vars.DRIVE_SCOPE }}
+          # 공유 링크로 연 앨범을 로그인 없이 읽는 공개용 키 (이 사이트 주소·Drive API 로만 제한해 둔 것)
+          VITE_GOOGLE_API_KEY: ${{ vars.GOOGLE_API_KEY }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: web/dist

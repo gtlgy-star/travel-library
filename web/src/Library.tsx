@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { ShareSwitch, type Shares } from './Share'
 import type { Source } from './sources'
 import type { AlbumSummary, LibraryIndex } from './types'
 
@@ -15,7 +16,7 @@ function nights(a: string, b: string) {
   return n > 0 ? `${n}박 ${n + 1}일` : '당일'
 }
 
-function Cover({ source, album }: { source: Source; album: AlbumSummary }) {
+function Cover({ source, album, shares }: { source: Source; album: AlbumSummary; shares: Shares | null }) {
   const [url, setUrl] = useState<string | null>(null)
   useEffect(() => {
     let alive = true
@@ -25,6 +26,7 @@ function Cover({ source, album }: { source: Source; album: AlbumSummary }) {
     }
   }, [source, album.cover])
   return (
+    <div className="card-box">
     <a
       className="card"
       href={`#/album/${encodeURIComponent(album.id)}`}
@@ -42,17 +44,21 @@ function Cover({ source, album }: { source: Source; album: AlbumSummary }) {
         {album.regions.length > 0 && <p className="dim">{album.regions.slice(0, 4).join(' · ')}</p>}
       </div>
     </a>
+    {shares && <ShareSwitch shares={shares} album={album} />}
+    </div>
   )
 }
 
 export function Library({
   source,
+  shares,
   index,
   error,
   onReload,
   onSignOut,
 }: {
   source: Source
+  shares: Shares | null
   index: LibraryIndex | null
   error: string | null
   onReload: () => void
@@ -130,6 +136,7 @@ export function Library({
       )}
 
       {error && <p className="error">{error}</p>}
+      {shares?.error && <p className="error">{shares.error}</p>}
       {!index && !error && <p className="dim pad">불러오는 중…</p>}
       {index && albums.length === 0 && (
         <p className="dim pad">아직 사진책이 없습니다. 여행을 다녀오면 자동으로 이곳에 꽂힙니다.</p>
@@ -140,7 +147,7 @@ export function Library({
           <h2>{y}</h2>
           <div className="grid">
             {list.map((a) => (
-              <Cover key={a.id} source={source} album={a} />
+              <Cover key={a.id} source={source} album={a} shares={shares} />
             ))}
           </div>
         </section>

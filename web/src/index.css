@@ -124,3 +124,20 @@ button { font: inherit; }
   .print-sheet:last-child { break-after: auto; page-break-after: auto; }
   .print-sheet img { display: block; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+/* ---------------- 공유 스위치 */
+.card-box { display: flex; flex-direction: column; }
+.share-row { display: flex; align-items: center; gap: .45rem; margin-top: .55rem; font-size: .84rem; }
+.share-row.compact { margin: 0 .3rem 0 0; }
+.share-row.compact .share-text { color: #cfc6b6; }
+.switch { position: relative; width: 2.3rem; height: 1.3rem; border-radius: 999px; border: 0; padding: 0; cursor: pointer; background: #cfc6b6; transition: background .2s; flex: none; }
+.switch .knob { position: absolute; top: .15rem; left: .15rem; width: 1rem; height: 1rem; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.3); transition: transform .2s; }
+.switch.on { background: #3f8f5a; }
+.switch.on .knob { transform: translateX(1rem); }
+.switch:disabled { opacity: .55; cursor: default; }
+.share-text { color: var(--muted); }
+.link-btn { background: none; border: 1px solid #d5cdbd; border-radius: 999px; padding: .1rem .6rem; font-size: .8rem; cursor: pointer; color: inherit; }
+.reader .link-btn { border-color: #6b645a; color: #efe9dd; }
+.share-url { width: 100%; font-size: .85rem; }
+.shared-mark { font-family: Georgia, serif; letter-spacing: .08em; font-size: .85rem; padding: 0 .5rem; }
+@media (max-width: 700px) { .share-row.compact .share-text { display: none; } }

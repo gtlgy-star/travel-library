@@ -4,12 +4,27 @@ import type { Source } from './sources'
 import type { Album, AlbumSummary, PageInfo } from './types'
 import { OutputDialog } from './Output'
 import { pagesName } from './range'
+import { ShareSwitch, type Shares } from './Share'
 import { Zoom } from './Zoom'
 
 const PRELOAD_AHEAD = 4
 const PRELOAD_BEHIND = 2
 
-export function Reader({ source, summary, startPage }: { source: Source; summary: AlbumSummary; startPage: number }) {
+export function Reader({
+  source,
+  summary,
+  startPage,
+  shares,
+  sharedId,
+}: {
+  source: Source
+  summary: AlbumSummary
+  startPage: number
+  /** 본인 서재: 공유 스위치 */
+  shares?: Shares | null
+  /** 공유 링크로 본 경우의 폴더 ID (서재로 돌아가기 없음) */
+  sharedId?: string
+}) {
   const [album, setAlbum] = useState<Album | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [page, setPage] = useState(startPage)
@@ -128,7 +143,11 @@ export function Reader({ source, summary, startPage }: { source: Source; summary
     pf.on('flip', (e) => {
       setPage(e.data)
       preloadAround(e.data)
-      history.replaceState(null, '', `#/album/${encodeURIComponent(album.id)}/${e.data}`)
+      history.replaceState(
+        null,
+        '',
+        sharedId ? `#/s/${encodeURIComponent(sharedId)}/${e.data}` : `#/album/${encodeURIComponent(album.id)}/${e.data}`,
+      )
     })
     setPortrait(pf.getOrientation() === 'portrait')
     pf.on('changeOrientation', () => {
@@ -152,11 +171,11 @@ export function Reader({ source, summary, startPage }: { source: Source; summary
       if (e.key === 'ArrowRight' || e.key === 'PageDown') flipRef.current?.flipNext()
       else if (e.key === 'ArrowLeft' || e.key === 'PageUp') flipRef.current?.flipPrev()
       else if (e.key === 'Home') flipRef.current?.turnToPage(0)
-      else if (e.key === 'Escape' && !document.fullscreenElement) location.hash = ''
+      else if (e.key === 'Escape' && !document.fullscreenElement && !sharedId) location.hash = ''
     }
     window.addEventListener('keydown', on)
     return () => window.removeEventListener('keydown', on)
-  }, [zoom, output])
+  }, [zoom, output, sharedId])
 
   const toggleFull = () => {
     if (document.fullscreenElement) document.exitFullscreen()
@@ -180,9 +199,13 @@ export function Reader({ source, summary, startPage }: { source: Source; summary
   return (
     <div className="reader" ref={wrapRef}>
       <header className="reader-bar">
-        <a className="btn ghost" href="#/">
-          ← 서재
-        </a>
+        {sharedId ? (
+          <span className="shared-mark dim">여행 사진책</span>
+        ) : (
+          <a className="btn ghost" href="#/">
+            ← 서재
+          </a>
+        )}
         <div className="reader-title">
           <strong>{summary.title}</strong>
           <span className="dim">
@@ -190,6 +213,7 @@ export function Reader({ source, summary, startPage }: { source: Source; summary
           </span>
         </div>
         <div className="head-actions">
+          {shares && <ShareSwitch shares={shares} album={summary} compact />}
           {album?.pdf && (
             <button className="btn ghost tool" onClick={() => openOutput('pdf')} title="PDF 저장">
               <span aria-hidden>⤓</span>

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Library } from './Library'
 import { Reader } from './Reader'
+import { useShares } from './Share'
+import { SharedView } from './SharedView'
 import { DriveSource, makeSource } from './sources'
 import type { LibraryIndex } from './types'
 
@@ -15,12 +17,20 @@ function useHash() {
 }
 
 export default function App() {
+  const hash = useHash()
+  // 공유 링크(#/s/<폴더ID>)는 로그인 없이 그 앨범 한 권만
+  const s = hash.match(/^#\/s\/([^/?]+)(?:\/(\d+))?/)
+  if (s) return <SharedView key={s[1]} id={decodeURIComponent(s[1])} startPage={s[2] ? Number(s[2]) : 0} />
+  return <OwnerApp hash={hash} />
+}
+
+function OwnerApp({ hash }: { hash: string }) {
   const source = useMemo(() => makeSource(), [])
   const drive = source instanceof DriveSource ? source : null
   const [signedIn, setSignedIn] = useState(drive ? drive.signedIn : true)
   const [index, setIndex] = useState<LibraryIndex | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const hash = useHash()
+  const shares = useShares(signedIn ? drive : null, index?.albums)
 
   const load = useCallback(async () => {
     try {
@@ -79,11 +89,13 @@ export default function App() {
   const m = hash.match(/^#\/album\/([^/?]+)(?:\/(\d+))?/)
   if (m && index) {
     const summary = index.albums.find((a) => a.id === decodeURIComponent(m[1]))
-    if (summary) return <Reader key={summary.id} source={source} summary={summary} startPage={m[2] ? Number(m[2]) : 0} />
+    if (summary)
+      return <Reader key={summary.id} source={source} summary={summary} startPage={m[2] ? Number(m[2]) : 0} shares={shares} />
   }
   return (
     <Library
       source={source}
+      shares={shares}
       index={index}
       error={error}
       onReload={load}
