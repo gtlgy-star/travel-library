@@ -126,13 +126,15 @@ export function ShareSwitch({ shares, album, compact }: { shares: Shares; album:
           링크
         </button>
       )}
-      {dlg && <ShareDialog title={album.title} url={dlg} onClose={() => setDlg(null)} />}
+      {dlg && <ShareDialog title={album.title} year={album.start.slice(0, 4)} url={dlg} onClose={() => setDlg(null)} />}
     </div>
   )
 }
 
-function ShareDialog({ title, url, onClose }: { title: string; url: string; onClose: () => void }) {
+function ShareDialog({ title, year, url, onClose }: { title: string; year: string; url: string; onClose: () => void }) {
   const [copied, setCopied] = useState(false)
+  // 카톡 미리보기 카드는 모든 앨범이 같으므로, 앨범 이름은 보내는 글에 함께 넣는다
+  const message = `${year} ${title} 앨범 함께 보기`
   const canShare = typeof navigator.share === 'function'
 
   useEffect(() => {
@@ -143,10 +145,10 @@ function ShareDialog({ title, url, onClose }: { title: string; url: string; onCl
 
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(url)
+      await navigator.clipboard.writeText(`${message}\n${url}`)
     } catch {
       const t = document.createElement('textarea')
-      t.value = url
+      t.value = `${message}\n${url}`
       document.body.appendChild(t)
       t.select()
       document.execCommand('copy')
@@ -167,18 +169,21 @@ function ShareDialog({ title, url, onClose }: { title: string; url: string; onCl
         <p className="out-note dim" style={{ marginTop: 0 }}>
           ‘{title}’ 한 권만 볼 수 있는 링크입니다. 받은 사람은 로그인 없이 넘겨 보고, PDF 저장·인쇄도 할 수 있습니다.
         </p>
-        <input className="out-input share-url" readOnly value={url} onFocus={(e) => e.target.select()} />
+        <div className="share-msg">
+          <strong>{message}</strong>
+          <span>{url}</span>
+        </div>
         <div className="out-actions">
           {canShare && (
             <button
               className="btn ghost"
-              onClick={() => navigator.share({ title: `${title} — 여행 사진책`, url }).catch(() => {})}
+              onClick={() => navigator.share({ title: message, text: message, url }).catch(() => {})}
             >
               카톡 등으로 보내기
             </button>
           )}
           <button className="btn primary" onClick={copy}>
-            {copied ? '복사했어요 ✓' : '링크 복사'}
+            {copied ? '복사했어요 ✓' : '글과 링크 복사'}
           </button>
         </div>
         <p className="out-note dim">스위치를 끄면 이 링크는 바로 막힙니다. 다시 켜면 같은 링크가 다시 열립니다.</p>
