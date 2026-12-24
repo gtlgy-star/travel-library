@@ -50,6 +50,12 @@ button { font: inherit; }
 .stage { position: relative; display: flex; align-items: center; justify-content: center; min-height: 0; min-width: 0; padding: 8px 80px; }
 .book-wrap { touch-action: none; transition: transform .45s ease; }
 .book { margin: 0 auto; }
+/* 태블릿에서 벌려 키워 보는 동안: 앨범과 '앨범으로'만 (버튼 모양은 phone.css 의 .pv-flat) */
+.mag-box { position: relative; }
+.reader { overflow: hidden; }
+@media (pointer: coarse) { .reader { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; } }
+.reader.mag .stage { z-index: 8; }
+.reader.mag :is(.reader-bar, .reader-foot, .turn-row, .turn, .menu-show, .full-x) { opacity: 0 !important; pointer-events: none; animation: none; }
 .page { background: #f7f3ec; overflow: hidden; }
 .page img { width: 100%; height: 100%; display: block; object-fit: cover; user-select: none; pointer-events: none; }
 .page .slot { position: absolute; background: transparent; border: 0; padding: 0; cursor: zoom-in; }

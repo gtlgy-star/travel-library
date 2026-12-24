@@ -83,6 +83,7 @@ export function Zoom({
 
   const onPointerDown = (e: React.PointerEvent) => {
     e.currentTarget.setPointerCapture(e.pointerId)
+    if (e.isPrimary) pointers.current.clear() // 놓친 손가락이 남아 있지 않게
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
     down.current = pointers.current.size === 1 ? { x: e.clientX, y: e.clientY } : null
   }

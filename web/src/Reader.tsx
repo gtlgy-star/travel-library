@@ -9,6 +9,7 @@ import type { Album, PageInfo } from './types'
 import { BrandMark } from './BrandMark'
 import { Icon } from './Icons'
 import { useFull } from './useFull'
+import { usePinch } from './usePinch'
 import { Zoom } from './Zoom'
 import { pageView, photoView, type ZoomView } from './zoomItems'
 
@@ -46,6 +47,8 @@ export function Reader({ source, summary, startPage, loaded, shares, sharedId, b
   const requested = useRef(new Set<number>())
   const pageRef = useRef(firstPage)
   const urls = useRef(new Map<number, string>()) // 받은 쪽 이미지 (책을 다시 만들어도 빈 종이가 보이지 않게)
+  const sharped = useRef(new Set<number>()) // 키워 볼 때 큰 이미지로 바꾼 쪽
+  const busyRef = useRef<() => boolean>(() => false) // 앨범을 키워 보는 중인지
   const [touch] = useState(() => window.matchMedia('(pointer: coarse)').matches) // 태블릿: 밀기를 직접 처리한다
 
   const base = summary.folder
@@ -171,7 +174,7 @@ export function Reader({ source, summary, startPage, loaded, shares, sharedId, b
         Object.assign(b.style, { left: `${s.x * 100}%`, top: `${s.y * 100}%`, width: `${s.w * 100}%`, height: `${s.h * 100}%` })
         b.addEventListener('click', (ev) => {
           ev.stopPropagation()
-          if (swiped.current) return // 사진 위에서 밀어 넘긴 것
+          if (swiped.current || busyRef.current()) return // 사진 위에서 밀어 넘겼거나 벌려서 보는 중
           const left = i % 2 === 1 ? i : i - 1
           setZoom(photoView(album, base, mode === 1 || i === 0 ? [i] : [left, left + 1].filter((k) => k < album.pages.length), s.photo))
         })
@@ -242,6 +245,35 @@ export function Reader({ source, summary, startPage, loaded, shares, sharedId, b
 
   const closeZoom = useCallback(() => setZoom(null), [])
 
+  // 태블릿: 펼친 앨범을 그 자리에서 키워 보기 (휴대폰과 같은 동작)
+  const vis = visiblePages()
+  const alone = mode === 2 && vis.length === 1 // 두 쪽 보기에서 표지·뒤표지가 홀로
+  const { el: magEl, mag, flat, busy, zoomAt, bind } = usePinch({
+    root: wrapRef,
+    on: !!album && touch,
+    rot,
+    w: wrapW ? (alone ? wrapW / 2 : wrapW) : 0,
+    h: wrapW && album ? ((wrapW / mode) * album.page_height) / album.page_width : 0,
+    place: `${page} ${mode} ${full} ${rot} ${window.innerWidth > window.innerHeight}`,
+    sharp: (s) => {
+      if (!album || !wrapW || (wrapW / mode) * s * (window.devicePixelRatio || 1) <= 850) return
+      for (const i of vis) {
+        if (sharped.current.has(i)) continue
+        sharped.current.add(i)
+        source
+          .image(`${base}/${album.pages[i].file}`)
+          .then((u) => {
+            urls.current.set(i, u)
+            if (imgsRef.current[i]) imgsRef.current[i].src = u
+          })
+          .catch(() => sharped.current.delete(i))
+      }
+    },
+  })
+  useEffect(() => {
+    busyRef.current = busy
+  })
+
   // 키보드
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
@@ -256,20 +288,30 @@ export function Reader({ source, summary, startPage, loaded, shares, sharedId, b
     return () => window.removeEventListener('keydown', on)
   }, [zoom, back, full, leaveFull])
 
-  // 쪽 위에서 한 번 누르기(메뉴 보이기/숨기기) · 두 번 누르기(크게 보기)
+  // 쪽 위에서 한 번 누르기(메뉴 보이기/숨기기) · 두 번 누르기(태블릿은 그 자리에서 크게, PC 는 쪽 확대 화면)
   const tap = useRef<{ x: number; y: number; t: number; type: string } | null>(null)
   const lastTap = useRef(0)
   const single = useRef<number | undefined>(undefined)
   const swiped = useRef(false)
   const onPointerDown = (e: React.PointerEvent) => {
     swiped.current = false
-    tap.current = { x: e.clientX, y: e.clientY, t: Date.now(), type: e.pointerType }
+    tap.current = e.isPrimary ? { x: e.clientX, y: e.clientY, t: Date.now(), type: e.pointerType } : null
   }
   const onPointerUp = (e: React.PointerEvent) => {
     const d = tap.current
     tap.current = null
     if (!d) return
     const el = e.target as HTMLElement
+    const short = Math.hypot(e.clientX - d.x, e.clientY - d.y) <= 12 && Date.now() - d.t <= 400
+    if (busy()) {
+      // 키워 보는 중: 끌기는 옮기기일 뿐이고, 두 번 누르면 원래대로
+      swiped.current = true
+      if (!mag || !short) return
+      const twice = Date.now() - lastTap.current < 320
+      lastTap.current = twice ? 0 : Date.now()
+      if (twice) flat()
+      return
+    }
     // 책이 직접 못 받는 밀기: 전체 화면, 그리고 사진(누르면 원본이 열리는 자리) 위에서 시작한 밀기
     if (full || touch || (d.type === 'touch' && el.closest('.slot'))) {
       const move = rot ? e.clientY - d.y : e.clientX - d.x // 돌린 화면에서 옆으로 밀기는 기기 기준 위아래
@@ -281,12 +323,13 @@ export function Reader({ source, summary, startPage, loaded, shares, sharedId, b
       }
     }
     if (el.closest('button')) return
-    if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 12 || Date.now() - d.t > 400) return // 밀기·끌기
+    if (!short) return // 밀기·끌기
     const now = Date.now()
     if (now - lastTap.current < 320) {
       clearTimeout(single.current)
       lastTap.current = 0
-      if (album) setZoom(pageView(album, base, visiblePages()))
+      if (touch) zoomAt({ x: e.clientX, y: e.clientY })
+      else if (album) setZoom(pageView(album, base, visiblePages()))
       return
     }
     lastTap.current = now
@@ -303,17 +346,16 @@ export function Reader({ source, summary, startPage, loaded, shares, sharedId, b
     setHelp(null)
   }
 
-  const vis = visiblePages()
   const atStart = vis[0] <= 0
   const atEnd = vis[vis.length - 1] >= total - 1
   // 두 쪽 보기에서 표지·뒤표지가 홀로 보일 때는 가운데로
-  const shift = mode === 2 && vis.length === 1 ? (vis[0] === 0 ? '-25%' : vis[0] === total - 1 ? '25%' : '') : ''
+  const shift = alone ? (vis[0] === 0 ? '-25%' : vis[0] === total - 1 ? '25%' : '') : ''
   const pageLabel = total ? `${pagesName(vis, total)}` : ''
   const prev = () => flipRef.current?.flipPrev()
   const next = () => flipRef.current?.flipNext()
 
   return (
-    <div className={`reader${bars ? '' : ' bars-off'}${full ? ' im' : ''}${rot ? ' rot' : ''}`} ref={wrapRef}>
+    <div className={`reader${bars ? '' : ' bars-off'}${full ? ' im' : ''}${rot ? ' rot' : ''}${mag ? ' mag' : ''}`} ref={wrapRef} {...bind}>
       <header className="reader-bar">
         <div className="bar-back">
           {back ? (
@@ -337,7 +379,7 @@ export function Reader({ source, summary, startPage, loaded, shares, sharedId, b
             <Icon name="help" />
             도움말
           </button>
-          <button className="rbtn full-btn" onClick={enterFull} aria-label="전체 화면">
+          <button className="rbtn full-btn" onClick={() => enterFull()} aria-label="전체 화면">
             <Icon name="full" />
             <span>전체 화면</span>
           </button>
@@ -358,13 +400,15 @@ export function Reader({ source, summary, startPage, loaded, shares, sharedId, b
           </div>
         )}
         {!album && !error && <p className="dim pad">앨범을 펼치는 중…</p>}
-        <div
-          className="book-wrap"
-          style={wrapW ? { width: wrapW, transform: shift ? `translateX(${shift})` : undefined } : undefined}
-          onPointerDown={onPointerDown}
-          onPointerUp={onPointerUp}
-        >
-          <div ref={bookRef} className="book" />
+        <div className="mag-box" ref={magEl}>
+          <div
+            className="book-wrap"
+            style={wrapW ? { width: wrapW, transform: shift ? `translateX(${shift})` : undefined } : undefined}
+            onPointerDown={onPointerDown}
+            onPointerUp={onPointerUp}
+          >
+            <div ref={bookRef} className="book" />
+          </div>
         </div>
         {album && (
           <>
@@ -458,6 +502,13 @@ export function Reader({ source, summary, startPage, loaded, shares, sharedId, b
         </footer>
       )}
 
+      {mag && (
+        <button className="pv-flat" onClick={flat}>
+          <Icon name="back" />
+          앨범으로
+        </button>
+      )}
+
       {help && album && (
         <Dialog
           title="앨범 보는 방법"
@@ -487,9 +538,16 @@ export function Reader({ source, summary, startPage, loaded, shares, sharedId, b
               <li>
                 <b>앨범으로 돌아오기</b> — 사진을 다 넘기거나 <span className="key">앨범으로</span>를 누르면 보던 쪽으로 와요.
               </li>
-              <li>
-                <b>작은 글자</b> — 사진이 아닌 곳을 두 번 누르면 쪽이 그대로 커져요. 마우스 휠이나 두 손가락으로 더 키울 수 있어요.
-              </li>
+              {touch ? (
+                <li>
+                  <b>벌려서 크게</b> — 두 손가락으로 벌리면 앨범이 그대로 커지고, 한 손가락으로 끌어 움직여요. 오므리거나{' '}
+                  <span className="key">앨범으로</span>를 누르면 돌아와요.
+                </li>
+              ) : (
+                <li>
+                  <b>작은 글자</b> — 사진이 아닌 곳을 두 번 누르면 쪽이 그대로 커져요. 마우스 휠로 더 키울 수 있어요.
+                </li>
+              )}
               <li>
                 <b>보는 방식</b> — <span className="key">한 쪽씩</span>은 한 쪽을 크게, <span className="key">두 쪽씩</span>은 책처럼
                 펼쳐 보여 줘요.

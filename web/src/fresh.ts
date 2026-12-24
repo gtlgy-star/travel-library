@@ -7,7 +7,10 @@ const KEY = 'memorium.fresh'
 const EVERY = 60_000
 let last = 0
 
-const busy = () => !!document.fullscreenElement || !!document.querySelector('.out-dlg, .pv-sheet, .zoom, .pv.mag')
+const busy = () =>
+  !!document.fullscreenElement ||
+  !!document.querySelector('.out-dlg, .pv-sheet, .zoom, .mag, .im') ||
+  [...document.querySelectorAll<HTMLInputElement>('input:not([type=range], [type=checkbox])')].some((i) => i.value) // 비밀번호를 치는 중
 
 async function check() {
   if (Date.now() - last < EVERY) return

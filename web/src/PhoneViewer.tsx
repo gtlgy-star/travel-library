@@ -1,6 +1,5 @@
 import { PageFlip } from 'page-flip'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { onBack } from './backstack'
 import { BrandMark } from './BrandMark'
 import { FullNote } from './FullNote'
 import { Dialog } from './Dialog'
@@ -13,8 +12,8 @@ import type { Source } from './sources'
 import type { Album, AlbumSummary } from './types'
 import { useFull } from './useFull'
 import { useModal } from './useModal'
+import { useOwnPinch, usePinch } from './usePinch'
 import { Zoom } from './Zoom'
-import { FLAT, MAX, between, keepIn, pinchTo, type Spot, type View } from './pinch'
 import { photoView, type ZoomView } from './zoomItems'
 
 export interface ViewerProps {
@@ -40,6 +39,7 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 /** 앨범 보기: 휴대폰은 전용 화면(관리자·공유받은 사람 같은 화면), PC·태블릿은 큰 화면용 */
 export function AlbumViewer(props: ViewerProps) {
   const [phone] = useState(isPhone)
+  useOwnPinch()
   return phone ? <PhoneViewer {...props} /> : <Reader {...props} />
 }
 
@@ -290,84 +290,19 @@ function PhoneViewer({ source, summary, startPage, loaded, sharedId, shares, bac
   const hideBrowserBars = (e: React.MouseEvent) => {
     if (!im || full || hid.current || !document.fullscreenEnabled || (e.target as HTMLElement).closest('.pv-x, .pv-intro')) return
     hid.current = true
-    enterFull()
+    enterFull(true)
   }
 
-  // 펼친 앨범을 그 자리에서 키워 보기: 두 손가락으로 벌리고 오므리기, 한 손가락으로 옮기기.
-  // 움직일 때마다 화면 전체를 다시 그리지 않도록 크기는 magRef 에 바로 적고, 커졌는지만 mag 로 알린다
-  const magRef = useRef<HTMLDivElement>(null)
-  const viewRef = useRef<View>(FLAT)
-  const [mag, setMag] = useState(false)
-  const fingers = useRef(new Map<number, Spot>())
-  const pinched = useRef(false) // 두 손가락을 쓴 뒤 손을 모두 뗄 때까지: 넘기기·누르기로 치지 않는다
-  /** 기기 화면의 움직임을 앨범 기준으로 (돌린 화면은 기기의 아래쪽이 앨범의 오른쪽) */
-  const turn = (x: number, y: number): Spot => (rot ? { x: y, y: -x } : { x, y })
-  const setView = (v: View, smooth?: boolean) => {
-    const el = magRef.current
-    const root = rootRef.current
-    if (!el || !root || !geo) return
-    if (v.s > 1) {
-      const a = el.getBoundingClientRect()
-      const b = root.getBoundingClientRect()
-      const now = viewRef.current
-      const c = turn((b.left + b.right - a.left - a.right) / 2, (b.top + b.bottom - a.top - a.bottom) / 2)
-      v = keepIn(v, geo.pw * vis.length, geo.ph, root.clientWidth, root.clientHeight, c.x + now.x, c.y + now.y)
-    } else v = FLAT
-    viewRef.current = v
-    el.style.transition = smooth ? 'transform .22s ease-out' : 'none'
-    el.style.transform = v.s > 1 ? `translate(${v.x}px, ${v.y}px) scale(${v.s})` : ''
-    setMag(v.s > 1)
-  }
-  /** 손가락 자리를 앨범 가운데에서 잰 거리로 */
-  const spot = (p: Spot): Spot => {
-    const a = magRef.current!.getBoundingClientRect()
-    const q = turn(p.x - (a.left + a.right) / 2, p.y - (a.top + a.bottom) / 2)
-    return { x: q.x + viewRef.current.x, y: q.y + viewRef.current.y }
-  }
-  const flat = () => setView(FLAT, true)
-  /** 커진 채로 멈추면 큰 이미지로 바꿔 또렷하게 */
-  const sharpen = () => geo && vis.forEach((i) => ensure(i, geo.pw * viewRef.current.s))
-  const flatRef = useRef(flat)
-  useEffect(() => {
-    flatRef.current = flat
+  // 펼친 앨범을 그 자리에서 키워 보기
+  const { el: magEl, mag, flat, busy, zoomAt, bind } = usePinch({
+    root: rootRef,
+    on: !!album && !intro,
+    rot,
+    w: geo ? geo.pw * vis.length : 0,
+    h: geo?.ph ?? 0,
+    place: `${page} ${dbl} ${wide} ${rot}`,
+    sharp: (s) => geo && vis.forEach((i) => ensure(i, geo.pw * s)),
   })
-  useEffect(() => (mag ? onBack(() => flatRef.current()) : undefined), [mag])
-  useEffect(() => flatRef.current(), [geo, page]) // 화면을 돌리거나 쪽이 바뀌면 원래대로
-
-  const offBook = (e: React.SyntheticEvent) =>
-    !!(e.target as HTMLElement).closest('button, a, input, .out-backdrop, .pv-sheet, .zoom, .pv-intro, .alert')
-  const onFinger = (e: React.PointerEvent) => {
-    if (offBook(e) || !album || intro) return
-    if (e.isPrimary) fingers.current.clear()
-    fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
-    if (fingers.current.size > 1) {
-      pinched.current = true
-      down.current = null
-    } else pinched.current = false
-  }
-  const onDrag = (e: React.PointerEvent) => {
-    const was = fingers.current.get(e.pointerId)
-    if (!was) return
-    const before = [...fingers.current.values()]
-    fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
-    const after = [...fingers.current.values()]
-    const v = viewRef.current
-    if (after.length === 2) {
-      const a = between(before[0], before[1])
-      const b = between(after[0], after[1])
-      if (a.dist < 1) return
-      setView(pinchTo(v, Math.min(MAX, Math.max(1, (v.s * b.dist) / a.dist)), spot(a), spot(b)))
-    } else if (after.length === 1 && v.s > 1) {
-      const m = turn(e.clientX - was.x, e.clientY - was.y)
-      setView({ s: v.s, x: v.x + m.x, y: v.y + m.y })
-    }
-  }
-  const onLift = (e: React.PointerEvent) => {
-    if (!fingers.current.delete(e.pointerId)) return
-    if (viewRef.current.s <= 1) return
-    if (viewRef.current.s < 1.06) flat() // 거의 원래 크기면 앨범으로
-    else sharpen()
-  }
 
   // 밀기 = 넘기기, 사진 누르기 = 그 사진부터 확대, 두 번 누르기 = 그 자리에서 크게 (다시 두 번 누르면 원래대로)
   const down = useRef<{ x: number; y: number } | null>(null)
@@ -383,7 +318,7 @@ function PhoneViewer({ source, summary, startPage, loaded, sharedId, shares, bac
     if (!d) return
     const move = rot ? e.clientY - d.y : e.clientX - d.x // 돌린 화면에서 옆으로 밀기는 기기 기준 위아래
     moved.current = Math.hypot(e.clientX - d.x, e.clientY - d.y) > 12
-    if (mag || pinched.current) return
+    if (busy()) return
     if (Math.abs(move) > 30) {
       if (move < 0) next()
       else prev()
@@ -391,7 +326,7 @@ function PhoneViewer({ source, summary, startPage, loaded, sharedId, shares, bac
   }
   // 누르기는 click 에서: 손을 뗄 때 바로 창을 열면 뒤따르는 click 이 그 창을 닫아 버린다
   const onTap = (e: React.MouseEvent) => {
-    if (moved.current || pinched.current || !album || (e.target as HTMLElement).closest('button')) return
+    if (moved.current || (busy() && !mag) || !album || (e.target as HTMLElement).closest('button')) return
     const twice = e.timeStamp - lastTap.current < 320
     lastTap.current = twice ? 0 : e.timeStamp
     if (mag) {
@@ -411,9 +346,7 @@ function PhoneViewer({ source, summary, startPage, loaded, sharedId, shares, bac
       }
     }
     if (twice) {
-      const p = spot({ x: e.clientX, y: e.clientY })
-      setView(pinchTo(FLAT, 2.4, p, p), true)
-      sharpen()
+      zoomAt({ x: e.clientX, y: e.clientY })
     }
   }
 
@@ -438,7 +371,7 @@ function PhoneViewer({ source, summary, startPage, loaded, sharedId, shares, bac
 
   const cls = `pv${mag ? ' mag' : ''}${im ? ' im' : wide ? ' wide' : ''}${rot ? ' rot' : ''}${page === 0 ? ' at-cover' : ''}`
   return (
-    <div className={cls} ref={rootRef} onClickCapture={hideBrowserBars} onPointerDown={onFinger} onPointerMove={onDrag} onPointerUp={onLift} onPointerCancel={onLift}>
+    <div className={cls} ref={rootRef} onClickCapture={hideBrowserBars} {...bind}>
       <header className="pv-top">
         {back && (
           <a className="pv-back" href={back.href}>
@@ -458,7 +391,7 @@ function PhoneViewer({ source, summary, startPage, loaded, sharedId, shares, bac
             <button onClick={() => location.reload()}>다시 시도</button>
           </div>
         )}
-        <div className="pv-mag" ref={magRef}>
+        <div className="pv-mag" ref={magEl}>
           <div className="pv-book" style={{ width: geo ? geo.pw * (geo.dbl ? 2 : 1) : undefined, height: geo?.ph, transform: shift }}>
             <span className="pv-halo" />
             <div ref={bookRef} />
