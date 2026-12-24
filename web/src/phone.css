@@ -54,6 +54,13 @@
 .pv-side { position: absolute; z-index: 5; top: 50%; width: 44px; height: 80px; margin-top: -40px; display: grid; place-items: center; opacity: .75; }
 .pv-side .icon { width: 28px; height: 28px; }
 .pv-side:disabled { opacity: .15; }
+/* 전체 화면 안내가 떠 있는 동안: 왼쪽 빈 자리, 넘김 버튼 위 (자리가 좁으면 앨범 위쪽 가운데) */
+.pv-note { position: absolute; z-index: 6; left: 0; bottom: calc(50% + 44px); padding: 0 6px 0 max(8px, env(safe-area-inset-left)); display: grid; justify-items: center; gap: 6px; text-align: center; font-size: 14px; line-height: 1.4; color: var(--muted); pointer-events: none; animation: pv-note .5s .4s both; transition: opacity .9s; }
+.pv-note p { margin: 0; text-wrap: balance; }
+.pv-note b { width: 32px; height: 32px; display: grid; place-items: center; border: 1px solid var(--accent); border-radius: 50%; color: var(--accent); font-weight: 500; font-variant-numeric: tabular-nums; }
+.pv-note.bye { opacity: 0; animation: none; }
+.pv-note.over { left: 50%; top: 10px; bottom: auto; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 6px 14px; white-space: nowrap; border-radius: 24px; background: rgba(23, 17, 14, .86); color: var(--ink); }
+@keyframes pv-note { from { opacity: 0; } }
 /* 가로로 든 채 '화면 작게': 위에 제목, 아래 한 줄에 넘김과 메뉴 */
 .pv.wide { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) auto; }
 .pv.wide .pv-top { grid-column: 1/-1; min-height: 46px; display: flex; align-items: center; justify-content: center; gap: 12px; padding: env(safe-area-inset-top) 110px 0; }

@@ -1,6 +1,7 @@
 import { PageFlip } from 'page-flip'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { BrandMark } from './BrandMark'
+import { FullNote } from './FullNote'
 import { Dialog } from './Dialog'
 import { Icon } from './Icons'
 import { OutputDialog } from './Output'
@@ -431,6 +432,7 @@ function PhoneViewer({ source, summary, startPage, loaded, sharedId, shares, bac
         </button>
       </footer>
 
+      <FullNote host={rootRef} blank={geo && im ? geo.side + 52 : 0} rot={rot} />
       {im && !intro && (
         <button className="pv-x" onClick={smaller} aria-label="화면 작게">
           <Icon name="shrink" />
