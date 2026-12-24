@@ -54,10 +54,10 @@
 .pv-side { position: absolute; z-index: 5; top: 50%; width: 44px; height: 80px; margin-top: -40px; display: grid; place-items: center; opacity: .75; }
 .pv-side .icon { width: 28px; height: 28px; }
 .pv-side:disabled { opacity: .15; }
-/* 브라우저의 전체 화면 안내가 떠 있는 동안: 앨범을 가리지 않게 왼쪽 빈 자리, 이전 쪽 화살표와 그 안내 사이 */
-.pv-note { position: absolute; z-index: 6; left: 0; bottom: calc(72px + env(safe-area-inset-bottom)); padding: 0 5px; display: grid; justify-items: center; text-align: center; text-wrap: balance; font-size: 14px; font-weight: 600; line-height: 18px; color: #ecd9b4; pointer-events: none; animation: pv-note .4s .3s both; }
+/* 브라우저의 전체 화면 안내가 떠 있는 동안: 앨범을 가리지 않게 왼쪽 빈 자리 맨 아래, 그 안내와 같은 줄 */
+.pv-note { position: absolute; z-index: 6; left: 0; bottom: calc(10px + env(safe-area-inset-bottom)); padding: 0 5px; display: grid; justify-items: center; text-align: center; text-wrap: balance; font-size: 14px; font-weight: 600; line-height: 18px; color: #ecd9b4; pointer-events: none; animation: pv-note .4s .3s both; }
 .pv-note b { font-size: 19px; line-height: 21px; font-weight: 700; color: #fff; font-variant-numeric: tabular-nums; }
-.pv-note.slim { left: calc(8px + env(safe-area-inset-left)); display: flex; align-items: center; gap: 9px; padding: 4px 13px; white-space: nowrap; border-radius: 16px; background: rgba(23, 17, 14, .88); }
+.pv-note.slim { left: calc(8px + env(safe-area-inset-left)); bottom: calc(72px + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 9px; padding: 4px 13px; white-space: nowrap; border-radius: 16px; background: rgba(23, 17, 14, .88); }
 .pv-note.bye { opacity: 0; animation: none; transition: opacity .5s .5s; }
 @keyframes pv-note { from { opacity: 0; } }
 /* 가로로 든 채 '화면 작게': 위에 제목, 아래 한 줄에 넘김과 메뉴 */
