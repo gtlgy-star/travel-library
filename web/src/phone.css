@@ -55,7 +55,7 @@
 .pv-side .icon { width: 28px; height: 28px; }
 .pv-side:disabled { opacity: .15; }
 /* 브라우저의 전체 화면 안내가 떠 있는 동안: 그 안내 바로 위. 어떤 사진 위에서도 보이게 금색 바탕에 짙은 글자 */
-.pv-note { position: absolute; z-index: 6; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: 14px; padding: 9px 22px; white-space: nowrap; border-radius: 30px;
+.pv-note { position: absolute; z-index: 6; left: calc(16px + env(safe-area-inset-left)); bottom: calc(min(84px, 23vh) + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 14px; padding: 9px 22px; white-space: nowrap; border-radius: 30px;
   background: #ecd9b4; color: #21150e; font-size: 17px; font-weight: 600; box-shadow: 0 0 0 1px rgba(33, 21, 14, .55), 0 8px 28px rgba(0, 0, 0, .55); pointer-events: none; animation: pv-note .4s .3s both; }
 .pv-note b { flex: none; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 50%; background: #21150e; color: #ecd9b4; font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .pv-note.bye { opacity: 0; animation: none; transition: opacity .5s .5s; }
