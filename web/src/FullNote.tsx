@@ -1,33 +1,33 @@
 import { useEffect, useState, type RefObject } from 'react'
 
-/** 안드로이드 크롬의 '전체 화면을 종료하려면…' 안내는 3.8초 떠 있다 (화면이 돌아가는 시간을 더해 5초) */
-const SECONDS = 5
+/** 안드로이드 크롬의 '전체 화면을 종료하려면…' 안내는 10초 떠 있다 (버튼이 있는 안내의 최소 시간) */
+const SECONDS = 10
 
 /**
  * 전체 화면이 되면 브라우저가 화면 아래에 안내를 띄운다. 사이트에서 없앨 수 없으므로
- * 그동안 앨범 옆 빈 자리에서 곧 사라진다고 알려 주고 함께 사라진다.
+ * 그동안 바로 위에서 곧 사라진다고 알려 주고 함께 사라진다.
  */
-export function FullNote({ host, blank, rot }: { host: RefObject<HTMLElement | null>; blank: number; rot: boolean }) {
-  const [left, setLeft] = useState(0)
+export function FullNote({ host, rot }: { host: RefObject<HTMLElement | null>; rot: boolean }) {
+  // 남은 초. 0 은 브라우저 안내보다 먼저 없어지지 않게 잠깐 더 머물다 흐려지는 동안, null 은 없음
+  const [left, setLeft] = useState<number | null>(null)
 
   useEffect(() => {
-    const on = () => setLeft(document.fullscreenElement && document.fullscreenElement === host.current ? SECONDS : 0)
+    const on = () => setLeft(document.fullscreenElement && document.fullscreenElement === host.current ? SECONDS : null)
     document.addEventListener('fullscreenchange', on)
     return () => document.removeEventListener('fullscreenchange', on)
   }, [host])
   useEffect(() => {
-    if (!left) return
-    const t = setTimeout(() => setLeft(left - 1), 1000)
+    if (left === null) return
+    const t = setTimeout(() => setLeft(left ? left - 1 : null), 1000)
     return () => clearTimeout(t)
   }, [left])
 
-  if (!left) return null
-  const side = blank >= 92
+  if (left === null) return null
   return (
-    <div className={`pv-note${side ? '' : ' over'}${left === 1 ? ' bye' : ''}`} style={side ? { width: blank } : undefined} role="status">
-      <p>{rot ? '화면' : '아래'} 안내는 곧 사라져요</p>
+    <div className={`pv-note${left ? '' : ' bye'}`} role="status">
+      <span>{rot ? '화면' : '아래'} 안내는 곧 사라집니다</span>
       <b aria-hidden="true">{left}</b>
-      <p>편안히 감상하세요</p>
+      <span>편안히 감상하세요</span>
     </div>
   )
 }

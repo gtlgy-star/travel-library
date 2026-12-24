@@ -432,7 +432,7 @@ function PhoneViewer({ source, summary, startPage, loaded, sharedId, shares, bac
         </button>
       </footer>
 
-      <FullNote host={rootRef} blank={geo && im ? geo.side + 52 : 0} rot={rot} />
+      <FullNote host={rootRef} rot={rot} />
       {im && !intro && (
         <button className="pv-x" onClick={smaller} aria-label="화면 작게">
           <Icon name="shrink" />

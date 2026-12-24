@@ -54,12 +54,13 @@
 .pv-side { position: absolute; z-index: 5; top: 50%; width: 44px; height: 80px; margin-top: -40px; display: grid; place-items: center; opacity: .75; }
 .pv-side .icon { width: 28px; height: 28px; }
 .pv-side:disabled { opacity: .15; }
-/* 전체 화면 안내가 떠 있는 동안: 왼쪽 빈 자리, 넘김 버튼 위 (자리가 좁으면 앨범 위쪽 가운데) */
-.pv-note { position: absolute; z-index: 6; left: 0; bottom: calc(50% + 44px); padding: 0 6px 0 max(8px, env(safe-area-inset-left)); display: grid; justify-items: center; gap: 6px; text-align: center; font-size: 14px; line-height: 1.4; color: var(--muted); pointer-events: none; animation: pv-note .5s .4s both; transition: opacity .9s; }
-.pv-note p { margin: 0; text-wrap: balance; }
-.pv-note b { width: 32px; height: 32px; display: grid; place-items: center; border: 1px solid var(--accent); border-radius: 50%; color: var(--accent); font-weight: 500; font-variant-numeric: tabular-nums; }
-.pv-note.bye { opacity: 0; animation: none; }
-.pv-note.over { left: 50%; top: 10px; bottom: auto; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 6px 14px; white-space: nowrap; border-radius: 24px; background: rgba(23, 17, 14, .86); color: var(--ink); }
+/* 브라우저의 전체 화면 안내가 떠 있는 동안: 그 안내 바로 위. 어떤 사진 위에서도 보이게 금색 바탕에 짙은 글자 */
+.pv-note { position: absolute; z-index: 6; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: 14px; padding: 9px 22px; white-space: nowrap; border-radius: 30px;
+  background: #ecd9b4; color: #21150e; font-size: 17px; font-weight: 600; box-shadow: 0 0 0 1px rgba(33, 21, 14, .55), 0 8px 28px rgba(0, 0, 0, .55); pointer-events: none; animation: pv-note .4s .3s both; }
+.pv-note b { flex: none; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 50%; background: #21150e; color: #ecd9b4; font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.pv-note.bye { opacity: 0; animation: none; transition: opacity .5s .5s; }
+/* 앨범을 돌려 채운 화면에서는 휴대폰의 아래쪽이 앨범의 오른쪽이다 */
+.pv.rot .pv-note { left: auto; right: 112px; bottom: 50%; transform: translateY(50%); flex-direction: column; gap: 8px; padding: 16px 18px; border-radius: 20px; }
 @keyframes pv-note { from { opacity: 0; } }
 /* 가로로 든 채 '화면 작게': 위에 제목, 아래 한 줄에 넘김과 메뉴 */
 .pv.wide { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) auto; }
