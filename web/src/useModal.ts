@@ -1,9 +1,10 @@
 import { useEffect, useRef } from 'react'
+import { onBack } from './backstack'
 
 const opened: object[] = []
 
 /**
- * 화면 위에 뜬 창: Esc 로 맨 위 창만 닫고, Tab 이 창 밖으로 나가지 않게 한다.
+ * 화면 위에 뜬 창: Esc 나 휴대폰의 뒤로 가기로 맨 위 창만 닫고, Tab 이 창 밖으로 나가지 않게 한다.
  * 닫으면 창을 열기 전에 있던 자리로 초점을 돌려준다.
  */
 export function useModal(onClose: () => void) {
@@ -35,7 +36,9 @@ export function useModal(onClose: () => void) {
       }
     }
     window.addEventListener('keydown', key, true)
+    const off = onBack(() => close.current())
     return () => {
+      off()
       window.removeEventListener('keydown', key, true)
       opened.splice(opened.indexOf(me), 1)
       if (before instanceof HTMLElement && before.isConnected) before.focus({ preventScroll: true })

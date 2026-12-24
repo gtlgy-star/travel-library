@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Icon } from './Icons'
+import { FLAT, MAX, between, keepIn, pinchTo, type Spot, type View } from './pinch'
 import type { Source } from './sources'
 import { useModal } from './useModal'
 import type { ZoomView } from './zoomItems'
@@ -7,7 +8,7 @@ import type { ZoomView } from './zoomItems'
 /**
  * 확대: 펼친 쪽의 사진을 한 장씩 크게. '이전 사진·다음 사진' 버튼이나 옆으로 밀기로 옮기고,
  * 마지막에서 더 넘기거나 '앨범으로'를 누르면 앨범으로 돌아간다.
- * 휠/두 손가락으로 더 크게, 끌어서 이동, 두 번 누르면 크게·원래대로.
+ * 휠/두 손가락으로 더 크게, 끌어서 이동, 두 번 누르면 크게·원래대로. 커져 있는 동안에도 '앨범으로'는 아래에 남는다.
  */
 export function Zoom({
   source,
@@ -25,9 +26,9 @@ export function Zoom({
   const box = useModal(onClose)
   const [at, setAt] = useState(view.start)
   const [urls, setUrls] = useState<string[] | null>(null)
-  const [t, setT] = useState({ s: 1, x: 0, y: 0 })
+  const [t, setT] = useState<View>(FLAT)
+  const viewRef = useRef<HTMLDivElement>(null)
   const pointers = useRef(new Map<number, { x: number; y: number }>())
-  const last = useRef<{ dist: number; x: number; y: number } | null>(null)
   const lastTap = useRef(0)
   const down = useRef<{ x: number; y: number } | null>(null)
   const key = items[at].paths.join('|')
@@ -37,7 +38,7 @@ export function Zoom({
   useEffect(() => {
     let live = true
     setUrls(null)
-    setT({ s: 1, x: 0, y: 0 })
+    setT(FLAT)
     Promise.all(key.split('|').map((p) => source.image(p)))
       .then((u) => {
         if (!live) return
@@ -67,47 +68,53 @@ export function Zoom({
     return () => window.removeEventListener('keydown', on)
   }, [go])
 
-  const clamp = (s: number) => Math.min(6, Math.max(1, s))
+  const clamp = (s: number) => Math.min(MAX, Math.max(1, s))
+  const put = (v: View): View => {
+    const el = viewRef.current
+    return v.s > 1 && el ? keepIn(v, el.clientWidth, el.clientHeight, el.clientWidth, el.clientHeight) : FLAT
+  }
   // 화면에서 움직인 만큼을 사진 기준으로 (돌린 화면은 아래가 오른쪽)
   const turn = (dx: number, dy: number) => (rot ? { x: dy, y: -dx } : { x: dx, y: dy })
+  /** 사진 자리 가운데에서 잰 거리 */
+  const spot = (p: Spot) => {
+    const r = viewRef.current!.getBoundingClientRect()
+    return turn(p.x - (r.left + r.right) / 2, p.y - (r.top + r.bottom) / 2)
+  }
 
   const onPointerDown = (e: React.PointerEvent) => {
     e.currentTarget.setPointerCapture(e.pointerId)
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
-    last.current = null
     down.current = pointers.current.size === 1 ? { x: e.clientX, y: e.clientY } : null
   }
   const onPointerMove = (e: React.PointerEvent) => {
     const prev = pointers.current.get(e.pointerId)
     if (!prev) return
+    const before = [...pointers.current.values()]
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
     const pts = [...pointers.current.values()]
     if (pts.length === 2) {
-      const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y)
-      const cx = (pts[0].x + pts[1].x) / 2
-      const cy = (pts[0].y + pts[1].y) / 2
-      if (last.current) {
-        const k = dist / last.current.dist
-        const m = turn(cx - last.current.x, cy - last.current.y)
-        setT((p) => ({ s: clamp(p.s * k), x: p.x + m.x, y: p.y + m.y }))
-      }
-      last.current = { dist, x: cx, y: cy }
+      const a = between(before[0], before[1])
+      const b = between(pts[0], pts[1])
+      if (a.dist < 1) return
+      const from = spot(a)
+      const to = spot(b)
+      setT((p) => put(pinchTo(p, clamp((p.s * b.dist) / a.dist), from, to)))
     } else if (pts.length === 1) {
       const m = turn(e.clientX - prev.x, e.clientY - prev.y)
-      setT((p) => (p.s > 1 ? { ...p, x: p.x + m.x, y: p.y + m.y } : p))
+      setT((p) => (p.s > 1 ? put({ ...p, x: p.x + m.x, y: p.y + m.y }) : p))
     }
   }
   const onPointerUp = (e: React.PointerEvent) => {
     const d = down.current
     down.current = null
     pointers.current.delete(e.pointerId)
-    last.current = null
     if (d && e.type === 'pointerup') {
       const m = turn(e.clientX - d.x, e.clientY - d.y)
       if (Math.hypot(m.x, m.y) < 12) {
         if (e.timeStamp - lastTap.current < 320) {
           lastTap.current = 0
-          setT((p) => (p.s > 1 ? { s: 1, x: 0, y: 0 } : { s: 2.5, x: 0, y: 0 }))
+          const at = spot({ x: e.clientX, y: e.clientY })
+          setT((p) => (p.s > 1 ? FLAT : put(pinchTo(p, 2.5, at, at))))
           return
         }
         lastTap.current = e.timeStamp
@@ -116,18 +123,17 @@ export function Zoom({
         return
       }
     }
-    setT((p) => (p.s <= 1.01 ? { s: 1, x: 0, y: 0 } : p))
+    setT((p) => (p.s < 1.06 ? FLAT : p))
   }
   const onWheel = (e: React.WheelEvent) => {
     const k = Math.exp(-e.deltaY * 0.0015)
-    setT((p) => {
-      const s = clamp(p.s * k)
-      return s === 1 ? { s: 1, x: 0, y: 0 } : { ...p, s }
-    })
+    const at = spot({ x: e.clientX, y: e.clientY })
+    setT((p) => put(pinchTo(p, clamp(p.s * k), at, at)))
   }
 
+  const big = t.s > 1.01
   return (
-    <div className={`zoom${t.s > 1.01 ? ' big' : ''}`} role="dialog" aria-modal="true" aria-label="확대" tabIndex={-1} ref={box}>
+    <div className={`zoom${big ? ' big' : ''}`} role="dialog" aria-modal="true" aria-label="확대" tabIndex={-1} ref={box}>
       <div className="zoom-in">
         <button className="zoom-close" onClick={onClose}>
           <Icon name="back" />
@@ -135,6 +141,7 @@ export function Zoom({
         </button>
         <div
           className="zoom-view"
+          ref={viewRef}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
@@ -165,8 +172,8 @@ export function Zoom({
               </b>
             </>
           )}
-          <button className="zoom-next" onClick={() => go(1)}>
-            {atEnd ? '앨범으로' : '다음 사진'}
+          <button className="zoom-next" onClick={() => (big ? onClose() : go(1))}>
+            {big || atEnd ? '앨범으로' : '다음 사진'}
             <Icon name="next" />
           </button>
         </div>

@@ -7,7 +7,7 @@ const KEY = 'memorium.fresh'
 const EVERY = 60_000
 let last = 0
 
-const busy = () => !!document.fullscreenElement || !!document.querySelector('.out-dlg, .pv-sheet, .zoom')
+const busy = () => !!document.fullscreenElement || !!document.querySelector('.out-dlg, .pv-sheet, .zoom, .pv.mag')
 
 async function check() {
   if (Date.now() - last < EVERY) return

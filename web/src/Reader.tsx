@@ -215,7 +215,7 @@ export function Reader({ source, summary, startPage, loaded, shares, sharedId, b
       setPage(i)
       preloadAround(i)
       history.replaceState(
-        null,
+        history.state,
         '',
         sharedId ? `${sharedId}/${i}` : `#/album/${encodeURIComponent(album.id)}/${i}`,
       )

@@ -26,6 +26,11 @@
 .pv-book::before { content: ''; position: absolute; left: 4%; right: 4%; bottom: -12px; height: 24px; background: radial-gradient(50% 50%, rgba(0, 0, 0, .8), transparent); }
 .pv-halo { position: absolute; pointer-events: none; inset: -16% -30% 0; background: radial-gradient(50% 50%, rgba(236, 172, 104, .3), transparent); filter: blur(18px); opacity: 0; transition: opacity .6s; }
 .pv.at-cover .pv-halo { opacity: 1; }
+.pv-mag { position: relative; }
+/* 키워 보는 동안: 앨범만 남기고 '앨범으로'는 늘 아래 가운데에 */
+.pv.mag .pv-stage { z-index: 8; }
+.pv.mag :is(.pv-top, .pv-nav, .pv-foot, .pv-full, .pv-side, .pv-x, .pv-halo) { opacity: 0; pointer-events: none; }
+.pv-flat { position: absolute; z-index: 9; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%); min-height: 48px; padding: 0 22px 0 16px; display: flex; align-items: center; gap: 7px; border-radius: 26px; background: rgba(23, 17, 14, .9); box-shadow: 0 0 0 1px rgba(210, 180, 135, .55), 0 6px 22px rgba(0, 0, 0, .5); font-size: 15px; white-space: nowrap; }
 .pv-full { position: absolute; width: 44px; height: 44px; display: grid; place-items: center; color: var(--muted); }
 
 .pv-nav { display: grid; grid-template-columns: 64px 1fr 64px; align-items: center; min-height: 76px; padding: 8px 14px 0; }
