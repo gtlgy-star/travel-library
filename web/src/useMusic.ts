@@ -12,22 +12,26 @@ const FIRST = 5 // 이만큼의 쪽을 먼저 받고 나서 음악
 const curve = Float32Array.from({ length: 64 }, (_, i) => LOUD * (i / 63) ** 2)
 
 /**
- * 공유받은 앨범의 배경음악과 미리 받기.
+ * 앨범의 배경음악과 미리 받기 (공유받은 앨범과 내 앨범 모두 같은 곡).
  * 받는 순서: 표지와 처음 몇 쪽 → 음악 → 나머지 쪽의 작은 이미지. 음악을 기다리느라 앨범이 늦어지지 않는다.
- * 브라우저는 누르기 전에는 소리를 막으므로, 처음 누를 때(보통 '앨범 펼치기') 시작한다.
+ * 브라우저는 누르기 전에는 소리를 막으므로, 공유받은 앨범은 처음 누를 때(보통 '앨범 펼치기') 시작한다.
+ * 내 앨범은 서재에서 눌러 들어오므로 바로 시작해 보고, 막히면 다음에 누를 때 시작한다.
  */
-export function useMusic(source: Source, base: string, album: Album | null, on: boolean) {
-  const url = on && album ? trackOf(album) : null
+export function useMusic(source: Source, base: string, album: Album | null, shared: boolean) {
+  const url = album ? trackOf(album) : null
   const [wish, setWish] = useState(() => localStorage.getItem(KEY) !== 'off')
   const rig = useRef<{ audio: HTMLAudioElement; ctx: AudioContext | null; gain: GainNode | null } | null>(null)
   const wishRef = useRef(wish)
   const started = useRef(false)
+  const turn = useRef(0) // 가장 최근의 재생 시도. 그 전 시도가 뒤늦게 풀리면 버린다
   const [note, setNote] = useState(false) // 이 앨범에서 처음 소리가 날 때 한 번 알리는 말
   const told = useRef(false)
 
+  const begin = useRef(() => {}) // 누르지 않고 시작해 보기 (내 앨범)
+
   // 미리 받기
   useEffect(() => {
-    if (!on || !album) return
+    if (!album) return
     let live = true
     const small = (i: number) => source.image(`${base}/${album.pages[i].small}`).catch(() => {})
     const saver = (navigator as { connection?: { saveData?: boolean } }).connection?.saveData
@@ -44,13 +48,15 @@ export function useMusic(source: Source, base: string, album: Album | null, on: 
           setTimeout(r, 6000)
         })
       }
+      if (!live) return
+      if (!shared) return void begin.current()
       if (saver) return // 데이터 절약을 켠 휴대폰
       for (let i = FIRST; live && i < album.pages.length; i += 2) await Promise.all([i, i + 1].filter((k) => k < album.pages.length).map(small))
     })()
     return () => {
       live = false
     }
-  }, [on, album, source, base])
+  }, [shared, album, source, base])
 
   // 소리 내기. 아이폰은 audio.volume 을 바꿀 수 없어 GainNode 로 크기를 조절한다
   useEffect(() => {
@@ -73,6 +79,7 @@ export function useMusic(source: Source, base: string, album: Album | null, on: 
   const rise = useCallback(async () => {
     const r = rig.current
     if (!r) return
+    const mine = ++turn.current
     try {
       if (!r.ctx) {
         r.ctx = new AudioContext()
@@ -86,6 +93,7 @@ export function useMusic(source: Source, base: string, album: Album | null, on: 
       const woke = ctx.resume()
       await audio.play()
       await woke
+      if (mine !== turn.current || r !== rig.current) return
       if (!wishRef.current || document.hidden) return audio.pause()
       gain!.gain.setValueCurveAtTime(curve, ctx.currentTime, RISE)
       if (!told.current) {
@@ -93,7 +101,7 @@ export function useMusic(source: Source, base: string, album: Album | null, on: 
         setNote(true)
       }
     } catch {
-      started.current = false // 아직 막혀 있음: 다음에 누를 때 다시
+      if (mine === turn.current) started.current = false // 아직 막혀 있음: 다음에 누를 때 다시
     }
   }, [])
   const start = useCallback(() => {
@@ -101,6 +109,21 @@ export function useMusic(source: Source, base: string, album: Album | null, on: 
     started.current = true
     rise()
   }, [rise])
+
+  useEffect(() => {
+    begin.current = () => {
+      if (started.current || !navigator.userActivation?.hasBeenActive) return
+      start()
+      // 아이폰 등: 재생은 되는 척하고 소리만 막혀 있으면 멈추고 다음 누르기를 기다린다
+      setTimeout(() => {
+        const r = rig.current
+        if (!r?.ctx || r.ctx.state === 'running') return
+        turn.current++
+        r.audio.pause()
+        started.current = false
+      }, 1200)
+    }
+  }, [start])
 
   // 처음 누를 때 시작. 창이나 사진이 클릭을 멈춰 세워도 듣도록 capture 로 받는다
   useEffect(() => {
