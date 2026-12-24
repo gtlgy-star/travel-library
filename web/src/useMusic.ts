@@ -5,6 +5,7 @@ import type { Album } from './types'
 
 const KEY = 'memorium.music'
 const RISE = 10 // 초: 갑자기 커지지 않게 서서히
+const AGAIN = 2 // 초: 단추로 직접 다시 켤 때는 금방
 const LOUD = 0.55
 const FIRST = 5 // 이만큼의 쪽을 먼저 받고 나서 음악
 
@@ -76,7 +77,7 @@ export function useMusic(source: Source, base: string, album: Album | null, shar
   }, [url])
 
   /** 누르는 동작 안에서 불러야 한다 */
-  const rise = useCallback(async () => {
+  const rise = useCallback(async (sec = RISE) => {
     const r = rig.current
     if (!r) return
     const mine = ++turn.current
@@ -95,7 +96,7 @@ export function useMusic(source: Source, base: string, album: Album | null, shar
       await woke
       if (mine !== turn.current || r !== rig.current) return
       if (!wishRef.current || document.hidden) return audio.pause()
-      gain!.gain.setValueCurveAtTime(curve, ctx.currentTime, RISE)
+      gain!.gain.setValueCurveAtTime(curve, ctx.currentTime, sec)
       if (!told.current) {
         told.current = true
         setNote(true)
@@ -157,7 +158,7 @@ export function useMusic(source: Source, base: string, album: Album | null, shar
     localStorage.setItem(KEY, now ? 'on' : 'off')
     if (now) {
       started.current = true
-      rise()
+      rise(AGAIN)
     } else rig.current?.audio.pause()
   }, [rise])
 
