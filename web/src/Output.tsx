@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { Dialog } from './Dialog'
 import { pagesName, parseRange, rangeLabel } from './range'
 import type { Source } from './sources'
 import type { Album } from './types'
@@ -112,12 +113,6 @@ export function OutputDialog({
 
   const lay = useMemo(() => layoutFor(paper, orient, per, album.page_width, album.page_height), [paper, orient, per, album])
 
-  useEffect(() => {
-    const on = (e: KeyboardEvent) => e.key === 'Escape' && !busy && onClose()
-    window.addEventListener('keydown', on)
-    return () => window.removeEventListener('keydown', on)
-  }, [busy, onClose])
-
   // 인쇄가 끝나면 인쇄용 화면을 치운다
   useEffect(() => {
     const done = () => setPrinting(null)
@@ -192,16 +187,22 @@ export function OutputDialog({
   const k = (window.innerWidth < 500 ? 105 : 140) / Math.max(lay.w + MARGIN * 2, lay.h + MARGIN * 2) // 미리보기: mm → px
 
   return (
-    <div className="out-backdrop" onClick={() => !busy && onClose()}>
-      <div className="out-dlg" role="dialog" aria-label={mode === 'pdf' ? 'PDF로 다운로드' : '인쇄'} onClick={(e) => e.stopPropagation()}>
-        <div className="out-head">
-          <h3>{mode === 'pdf' ? 'PDF로 다운로드' : '인쇄'}</h3>
-          <button className="out-x" onClick={onClose} disabled={!!busy} aria-label="닫기">
-            ×
-          </button>
-        </div>
-
-        <div className="out-body">
+    <>
+      <Dialog
+        title={mode === 'pdf' ? 'PDF로 저장' : '인쇄'}
+        locked={!!busy}
+        onClose={onClose}
+        actions={
+          <>
+            <button className="btn ghost" onClick={onClose} disabled={!!busy}>
+              닫기
+            </button>
+            <button className="btn primary" onClick={run} disabled={!!busy || !parsed.idx}>
+              {busy || (mode === 'pdf' ? 'PDF로 저장' : printing ? '다시 인쇄' : '인쇄')}
+            </button>
+          </>
+        }
+      >
         <div className="out-row">
           <span className="out-label">범위</span>
           <div className="chips">
@@ -312,17 +313,7 @@ export function OutputDialog({
         )}
 
         {(error || parsed.err) && <p className="out-error">{error || parsed.err}</p>}
-        </div>
-
-        <div className="out-actions">
-          <button className="btn ghost" onClick={onClose} disabled={!!busy}>
-            닫기
-          </button>
-          <button className="btn primary" onClick={run} disabled={!!busy || !parsed.idx}>
-            {busy || (mode === 'pdf' ? 'PDF로 다운로드' : printing ? '다시 인쇄' : '인쇄')}
-          </button>
-        </div>
-      </div>
+      </Dialog>
 
       {printing &&
         createPortal(
@@ -338,6 +329,6 @@ export function OutputDialog({
           </div>,
           document.body,
         )}
-    </div>
+    </>
   )
 }

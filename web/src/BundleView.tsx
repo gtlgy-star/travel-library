@@ -1,153 +1,106 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Reader } from './Reader'
+import { BrandMark } from './BrandMark'
+import { ThemeButton } from './Library'
+import { Failed, Notice } from './Notice'
 import type { BundleAlbum, BundleDoc } from './Share'
+import { SharedView } from './SharedView'
+import { Book, period } from './Shelf'
 import { fetchBundle, makeSharedSource, type Source } from './sources'
-import type { Album, AlbumSummary } from './types'
+import { Mem } from './theme'
+import type { AlbumSummary } from './types'
 
 /**
  * 공유 묶음 링크(#/b/<파일ID>)로 연 화면 (로그인 없음).
  * 묶음에 든 앨범만 작은 서재처럼 보여 주고, 누르면 그 앨범을 연다 (#/b/<파일ID>/a/<폴더ID>/<쪽>).
  */
-export function BundleView({ id, albumId, startPage }: { id: string; albumId: string | null; startPage: number }) {
+export function BundleView({
+  id,
+  albumId,
+  startPage,
+  locked,
+}: {
+  id: string
+  albumId: string | null
+  startPage: number
+  /** 비밀번호 링크로 열었을 때의 주소 앞부분. 주소에 폴더 ID 가 그대로 보이지 않게 끝 8글자만 쓴다 */
+  locked?: string
+}) {
   const [doc, setDoc] = useState<BundleDoc | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const base = locked ?? `#/b/${encodeURIComponent(id)}`
+  const keyOf = (folderId: string) => (locked ? folderId.slice(-8) : folderId)
+  const back = useMemo(() => ({ href: base, label: '목록' }), [base])
 
   useEffect(() => {
     fetchBundle<BundleDoc>(id)
       .then((d) => {
-        document.title = `${d.name} — 여행 사진책`
+        document.title = `${d.name} — MEMORIUM`
         setDoc(d)
       })
       .catch((e) => setError(String(e?.message ?? e)))
   }, [id])
 
   if (error) return <Failed error={error} />
-  if (!doc) return <p className="dim pad">사진책을 꺼내는 중…</p>
-  const base = `#/b/${encodeURIComponent(id)}`
+  if (!doc)
+    return (
+      <Notice>
+        <p>앨범을 꺼내는 중…</p>
+      </Notice>
+    )
   if (albumId) {
-    const item = doc.albums.find((a) => a.folderId === albumId)
-    if (!item) return <Failed error="공유가 끝났거나 없는 앨범입니다" />
-    return <BundleAlbumReader key={albumId} base={base} item={item} startPage={startPage} />
+    const album = doc.albums.find((a) => keyOf(a.folderId) === albumId)
+    if (!album) return <Failed error="공유가 끝났거나 없는 앨범입니다" />
+    return <SharedView key={albumId} id={album.folderId} startPage={startPage} link={`${base}/a/${encodeURIComponent(albumId)}`} back={back} />
   }
-  return <BundleShelfView doc={doc} base={base} />
-}
-
-function Failed({ error }: { error: string }) {
   return (
-    <div className="center-msg">
-      <p className="eyebrow">TRAVEL PHOTOBOOK</p>
-      <h1>앨범을 열 수 없습니다</h1>
-      <p className="dim">
-        {/Failed to fetch|NetworkError|Load failed/i.test(error)
-          ? 'Google 이 잠시 연결을 막았거나 인터넷이 끊겼습니다. 몇 분 뒤 다시 열어 주세요.'
-          : /공유|없는 파일|Drive 오류 40[34]/.test(error)
-            ? '공유가 끝났거나 주소가 잘못된 링크입니다.'
-            : error}
-      </p>
-    </div>
+    <Mem>
+      <div className="mem-wrap">
+        <header className="head">
+          <span className="brand">
+            <BrandMark slogan />
+          </span>
+          <div className="acts">
+            <ThemeButton />
+          </div>
+        </header>
+        <div className="set-title">
+          <h1>{doc.name}</h1>
+          <p>앨범 {doc.albums.length}권 · 표지를 누르면 펼쳐집니다</p>
+        </div>
+        <div className="shelf3 set">
+          {doc.albums.map((a) => (
+            <SharedBook key={a.folderId} item={a} href={`${base}/a/${encodeURIComponent(keyOf(a.folderId))}`} />
+          ))}
+        </div>
+      </div>
+    </Mem>
   )
 }
 
-function period(a: string, b: string) {
-  const [y1, m1, d1] = a.split('-').map(Number)
-  const [, m2, d2] = b.split('-').map(Number)
-  return a === b ? `${y1}. ${m1}. ${d1}` : `${y1}. ${m1}. ${d1} — ${m2}. ${d2}`
-}
+/** 공유 보기 설정이 없을 때: 표지 없이 자리만 */
+const blank: Pick<Source, 'image'> = { image: () => Promise.reject(new Error('공유 보기 설정이 없습니다')) }
 
-function BundleShelfView({ doc, base }: { doc: BundleDoc; base: string }) {
+function SharedBook({ item, href }: { item: BundleAlbum; href: string }) {
+  const source = useMemo(() => {
+    try {
+      return makeSharedSource(item.folderId)
+    } catch {
+      return blank
+    }
+  }, [item.folderId])
+  const album = { ...item, id: item.folderId } as unknown as AlbumSummary
   return (
-    <div className="library shared-shelf">
-      <header className="lib-head">
-        <div>
-          <p className="eyebrow">TRAVEL LIBRARY</p>
-          <h1>{doc.name}</h1>
-          <p className="dim">사진책 {doc.albums.length}권 · 표지를 누르면 펼쳐집니다</p>
-        </div>
-      </header>
-      <div className="grid">
-        {doc.albums.map((a) => (
-          <SharedCover key={a.folderId} item={a} href={`${base}/a/${encodeURIComponent(a.folderId)}`} />
-        ))}
+    <div className="cell">
+      <div className="put">
+        <Book source={source} album={album} thick={[4, 8]} href={href} />
+        <div className="board" />
+      </div>
+      <div className="cap">
+        <h3>{item.title}</h3>
+        <p>
+          {item.year}년 {period(album)}
+        </p>
       </div>
     </div>
-  )
-}
-
-function useSource(folderId: string): Source | null {
-  return useMemo(() => {
-    try {
-      return makeSharedSource(folderId)
-    } catch {
-      return null
-    }
-  }, [folderId])
-}
-
-function SharedCover({ item, href }: { item: BundleAlbum; href: string }) {
-  const source = useSource(item.folderId)
-  const [url, setUrl] = useState<string | null>(null)
-  useEffect(() => {
-    let alive = true
-    source
-      ?.image(item.cover)
-      .then((u) => alive && setUrl(u))
-      .catch(() => {})
-    return () => {
-      alive = false
-    }
-  }, [source, item.cover])
-  return (
-    <div className="card-box">
-      <a className="card" href={href}>
-        <div className="cover">{url ? <img src={url} alt="" /> : <div className="cover-ph" />}</div>
-        <div className="card-text">
-          <h3>{item.title}</h3>
-          <p>{period(item.start, item.end)}</p>
-          {item.regions.length > 0 && <p className="dim">{item.regions.join(' · ')}</p>}
-        </div>
-      </a>
-    </div>
-  )
-}
-
-function BundleAlbumReader({ base, item, startPage }: { base: string; item: BundleAlbum; startPage: number }) {
-  const source = useSource(item.folderId)
-  const [summary, setSummary] = useState<AlbumSummary | null>(null)
-  const [error, setError] = useState<string | null>(source ? null : '공유 보기 설정이 없습니다')
-  const back = useMemo(() => ({ href: base, label: '목록' }), [base])
-
-  useEffect(() => {
-    source
-      ?.json<Album>('album.json')
-      .then((a) =>
-        setSummary({
-          id: a.id,
-          title: a.title,
-          start: a.start,
-          end: a.end,
-          year: a.year,
-          regions: a.regions,
-          folder: '.',
-          cover: a.cover,
-          page_count: a.page_count,
-          pdf: a.pdf,
-          photos: a.photos.length,
-          version: 0,
-          updated_at: '',
-        }),
-      )
-      .catch((e) => setError(String(e?.message ?? e)))
-  }, [source])
-
-  if (error) return <Failed error={error} />
-  if (!summary || !source) return <p className="dim pad">사진책을 펼치는 중…</p>
-  return (
-    <Reader
-      source={source}
-      summary={summary}
-      startPage={startPage}
-      sharedId={`${base}/a/${encodeURIComponent(item.folderId)}`}
-      back={back}
-    />
   )
 }

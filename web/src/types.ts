@@ -65,3 +65,9 @@ export interface Album {
   photos: PhotoInfo[]
   stats: { photos_total: number; photos_selected: number; distance_km: number; stops: number; days: number }
 }
+
+/** 공유 링크로 연 앨범: 서재 목록 없이 album.json 만으로 요약을 만든다 */
+export function summaryOf(a: Album): AlbumSummary {
+  const { id, title, start, end, year, regions, cover, page_count, pdf } = a
+  return { id, title, start, end, year, regions, cover, page_count, pdf, folder: '.', photos: a.photos.length, version: 0, updated_at: '' }
+}

@@ -16,6 +16,7 @@ export interface Source {
 }
 
 const memo = new Map<string, Promise<string>>()
+const IMAGE_CACHE = 'tpb-images-v1'
 
 export class LocalSource implements Source {
   kind = 'local' as const
@@ -159,7 +160,7 @@ abstract class DriveBase implements Source {
   private async blob(path: string): Promise<Blob> {
     const f = await this.resolve(path)
     const key = `https://drive-cache.local/${f.id}/${f.md5Checksum || f.modifiedTime || ''}`
-    const cache = 'caches' in window ? await caches.open('tpb-images-v1') : null
+    const cache = 'caches' in window ? await caches.open(IMAGE_CACHE) : null
     const hit = cache && (await cache.match(key))
     if (hit) return hit.blob()
     const r = await this.api(`${API}/files/${f.id}?alt=media`)
@@ -251,7 +252,19 @@ export class DriveSource extends DriveBase implements DriveFiles {
   signOut() {
     if (this.token) window.google?.accounts.oauth2.revoke(this.token)
     this.token = null
+    this.expires = 0
+    this.client = null
     sessionStorage.removeItem(TOKEN_KEY)
+    // 다른 계정으로 들어왔을 때 이전 계정의 폴더·사진이 보이지 않게 모두 잊는다
+    this.rootId = null
+    this.sharesId = null
+    this.clearListings()
+    for (const [key, url] of memo) {
+      if (!key.startsWith(`${this.memoKey}:`)) continue
+      memo.delete(key)
+      url.then(URL.revokeObjectURL).catch(() => {})
+    }
+    if ('caches' in window) caches.delete(IMAGE_CACHE).catch(() => {})
   }
 
   protected async api(url: string, init: RequestInit = {}): Promise<Response> {
@@ -398,6 +411,11 @@ export interface DriveFiles {
 /** 공유 묶음 파일(받는 사람용)을 읽는다. 로그인 없이 공개 API 키로. 로컬 모드에서는 library/공유 묶음/<id>.json */
 export async function fetchBundle<T>(id: string): Promise<T> {
   const params = new URLSearchParams(location.search)
+  if (import.meta.env.DEV && params.has('fakeshare')) {
+    const f = (window as unknown as { __fake?: { files: Map<string, { data: T }>; perm: Set<string> } }).__fake
+    if (f?.perm.has(id)) return structuredClone(f.files.get(id)!.data)
+    throw new Error('공유가 끝났거나 없는 묶음입니다')
+  }
   const local = import.meta.env.VITE_LOCAL_LIBRARY as string | undefined
   if (params.has('local') || (local && !import.meta.env.VITE_GOOGLE_CLIENT_ID)) {
     const r = await fetch(`${local || `${import.meta.env.BASE_URL}library`}/${encodeURIComponent(SHARES_DIR)}/${encodeURIComponent(id)}.json`, { cache: 'no-cache' })
@@ -442,7 +460,7 @@ export function makeSharedSource(id: string): Source {
   const params = new URLSearchParams(location.search)
   const local = import.meta.env.VITE_LOCAL_LIBRARY as string | undefined
   if (params.has('local') || (local && !import.meta.env.VITE_GOOGLE_CLIENT_ID)) {
-    return new LocalSource(`${local || `${import.meta.env.BASE_URL}library`}/${id}`)
+    return new LocalSource(`${local || `${import.meta.env.BASE_URL}library`}/${id.replace(/^fold:/, '')}`)
   }
   const key = import.meta.env.VITE_GOOGLE_API_KEY as string | undefined
   if (!key) throw new Error('공유 보기 설정(VITE_GOOGLE_API_KEY)이 없습니다')

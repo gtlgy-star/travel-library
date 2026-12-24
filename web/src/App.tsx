@@ -1,11 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { BundleView } from './BundleView'
-import { Library } from './Library'
-import { Reader } from './Reader'
+import { forgetFavorites, useFavorites } from './favorites'
+import { Brand, Library, ThemeButton } from './Library'
+import { LockedView } from './LockedView'
+import { Notice } from './Notice'
+import { AlbumViewer } from './PhoneViewer'
 import { useShares } from './Share'
 import { SharedView } from './SharedView'
 import { makeFakeDrive } from './devFakeDrive'
 import { DriveSource, makeSource } from './sources'
+import { BRAND, Mem } from './theme'
 import type { LibraryIndex } from './types'
 
 function useHash() {
@@ -18,24 +22,39 @@ function useHash() {
   return hash
 }
 
+/** 개발용(로컬 미리보기): 비밀번호 없이 공유 화면을 바로 본다. 배포판에서는 쓰이지 않는다 */
+function openOld(hash: string) {
+  const [, kind, id, rest = ''] = hash.match(/^#\/([sb])\/([^/?]+)(.*)/) ?? []
+  if (!id) return null
+  if (kind === 's') return <SharedView key={id} id={decodeURIComponent(id)} startPage={Number(rest.match(/^\/(\d+)/)?.[1] ?? 0)} />
+  const a = rest.match(/^\/a\/([^/?]+)(?:\/(\d+))?/)
+  return <BundleView key={id} id={decodeURIComponent(id)} albumId={a ? decodeURIComponent(a[1]) : null} startPage={Number(a?.[2] ?? 0)} />
+}
+
 export default function App() {
   const hash = useHash()
-  // 공유 링크(#/s/<폴더ID>)는 로그인 없이 그 앨범 한 권만
-  const s = hash.match(/^#\/s\/([^/?]+)(?:\/(\d+))?/)
-  if (s) return <SharedView key={s[1]} id={decodeURIComponent(s[1])} startPage={s[2] ? Number(s[2]) : 0} />
-  // 공유 묶음(#/b/<파일ID>[/a/<폴더ID>[/<쪽>]]): 고른 앨범 여러 권만
-  const b = hash.match(/^#\/b\/([^/?]+)(?:\/a\/([^/?]+)(?:\/(\d+))?)?/)
-  if (b)
+  // 비밀번호가 있는 공유 링크(#/p/<글자>[/a/<앨범>][/<쪽>]): 한 권이거나 묶음
+  const p = hash.match(/^#\/p\/([\w-]+)(?:\/a\/([^/?]+))?(?:\/(\d+))?/)
+  if (p) return <LockedView key={p[1]} token={p[1]} albumId={p[2] ? decodeURIComponent(p[2]) : null} startPage={p[3] ? Number(p[3]) : 0} />
+  // 비밀번호가 없던 때의 공유 링크(#/s/<폴더ID>, #/b/<파일ID>)는 열지 않는다
+  if (/^#\/[sb]\//.test(hash)) {
+    const old = import.meta.env.DEV && new URLSearchParams(location.search).has('local') ? openOld(hash) : null
     return (
-      <BundleView
-        key={b[1]}
-        id={decodeURIComponent(b[1])}
-        albumId={b[2] ? decodeURIComponent(b[2]) : null}
-        startPage={b[3] ? Number(b[3]) : 0}
-      />
+      old ?? (
+        <Notice title="새 링크가 필요합니다">
+          <p>
+            이제 앨범은 비밀번호가 있는 링크로만 열립니다.
+            <br />
+            보낸 분에게 새 링크를 부탁해 주세요.
+          </p>
+        </Notice>
+      )
     )
+  }
   return <OwnerApp hash={hash} />
 }
+
+const SHELF = { href: '#/', label: '서재' }
 
 function OwnerApp({ hash }: { hash: string }) {
   const source = useMemo(() => makeSource(), [])
@@ -50,12 +69,21 @@ function OwnerApp({ hash }: { hash: string }) {
   )
   const shares = useShares(fake ?? (signedIn ? drive : null), index?.albums)
 
+  const favorites = useFavorites(fake ?? (signedIn ? drive : null))
+
+  // 묶음·공유 화면을 보다 돌아와도 탭 이름은 브랜드로
+  useEffect(() => {
+    document.title = BRAND
+  }, [])
+
   const load = useCallback(async () => {
     try {
       setError(null)
-      setIndex(await source.json<LibraryIndex>('albums.json'))
+      const list = await source.json<LibraryIndex>('albums.json')
+      if (!drive || drive.signedIn) setIndex(list) // 받는 사이 로그아웃했으면 버린다
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
+      console.warn(e)
+      setError('서재를 불러오지 못했습니다. 인터넷 연결을 확인하고 다시 시도해 주세요.')
       if (drive && !drive.signedIn) setSignedIn(false)
     }
   }, [source, drive])
@@ -73,27 +101,28 @@ function OwnerApp({ hash }: { hash: string }) {
 
   if (drive && !import.meta.env.VITE_GOOGLE_CLIENT_ID) {
     return (
-      <div className="center-msg">
-        <h1>여행 서재</h1>
+      <Notice title="설정이 필요합니다">
         <p>Google OAuth 클라이언트 ID(VITE_GOOGLE_CLIENT_ID)가 설정되지 않았습니다.</p>
-      </div>
+      </Notice>
     )
   }
 
   if (!signedIn) {
     return (
-      <div className="center-msg signin">
-        <p className="eyebrow">TRAVEL LIBRARY</p>
-        <h1>여행 서재</h1>
-        <p>사진책은 본인의 Google Drive 에 보관되어 있습니다.</p>
+      <Mem>
+      <div className="door">
+        <ThemeButton />
+        <Brand />
+        <p>앨범은 본인의 Google Drive에 보관되어 있습니다.</p>
         <button
-          className="btn primary"
+          className="open"
           onClick={async () => {
             try {
               await drive!.signIn(true)
               setSignedIn(true)
             } catch (e) {
-              setError(e instanceof Error ? e.message : String(e))
+              console.warn(e)
+              setError('로그인하지 못했습니다. 팝업이 막혔는지 확인하고 다시 눌러 주세요.')
             }
           }}
         >
@@ -101,6 +130,7 @@ function OwnerApp({ hash }: { hash: string }) {
         </button>
         {error && <p className="error">{error}</p>}
       </div>
+      </Mem>
     )
   }
 
@@ -108,12 +138,23 @@ function OwnerApp({ hash }: { hash: string }) {
   if (m && index) {
     const summary = index.albums.find((a) => a.id === decodeURIComponent(m[1]))
     if (summary)
-      return <Reader key={summary.id} source={source} summary={summary} startPage={m[2] ? Number(m[2]) : 0} shares={shares} />
+      return (
+        <AlbumViewer
+          key={summary.id}
+          source={source}
+          summary={summary}
+          startPage={m[2] ? Number(m[2]) : 0}
+          shares={shares}
+          back={SHELF}
+        />
+      )
   }
   return (
+    <Mem>
     <Library
       source={source}
       shares={shares}
+      favorites={favorites}
       index={index}
       error={error}
       onReload={load}
@@ -121,10 +162,14 @@ function OwnerApp({ hash }: { hash: string }) {
         drive
           ? () => {
               drive.signOut()
+              forgetFavorites()
+              setIndex(null)
+              setError(null)
               setSignedIn(false)
             }
           : undefined
       }
     />
+    </Mem>
   )
 }

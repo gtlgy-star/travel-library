@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { Dialog } from './Dialog'
+import { lockUrl, makeToken, type LockKind } from './lock'
+import { PinDialog } from './Pin'
 import type { DriveSource } from './sources'
 import type { AlbumSummary } from './types'
 
@@ -10,6 +13,7 @@ import type { AlbumSummary } from './types'
  * 폴더에 건 권한이라 앨범을 고쳐 다시 올려도 같은 링크로 새 내용이 보인다.
  * 앨범 폴더 권한은 '한 권 공유' 나 '켜진 묶음' 중 하나라도 쓰고 있으면 남기고, 아무도 안 쓸 때만 지운다.
  * 누가 쓰는지는 '공유 묶음/목록.json'(본인만 보는 파일)에 적어 둔다.
+ * 링크마다 공유하는 사람이 정한 숫자 4자리 비밀번호가 있다(lock.ts). 다시 볼 수 있게 이 목록에 함께 적는다.
  */
 
 const REGISTRY = '목록.json'
@@ -37,41 +41,57 @@ export interface BundleRec {
   folders: string[]
   on: boolean
 }
+/** 링크 하나의 비밀번호와, 그 비밀번호로 잠근 주소 */
+export interface Lock {
+  pin: string
+  token: string
+}
 interface Registry {
   schema: 1
   singles: string[]
   bundles: BundleRec[]
+  /** 폴더ID(한 권) 또는 파일ID(묶음) → 비밀번호 */
+  locks?: Record<string, Lock>
 }
 
 export interface Shares {
   /** 앨범 한 권 공유 상태 (undefined: 아직 모름) */
   isOn(a: AlbumSummary): boolean | undefined
   busy(a: AlbumSummary): boolean
-  toggle(a: AlbumSummary): Promise<boolean>
-  link(a: AlbumSummary): Promise<string>
+  /** 켤 때는 비밀번호가 필요하다 */
+  toggle(a: AlbumSummary, pin?: string): Promise<boolean>
+  lockOf(id: string | undefined): Lock | undefined
+  setPin(kind: LockKind, id: string, pin: string): Promise<void>
   /** 공유 묶음 (null: 아직 모름) */
   bundles: BundleRec[] | null
   bundleBusy: boolean
   folderOf(a: AlbumSummary): string | undefined
-  saveBundle(id: string | null, name: string, albums: AlbumSummary[]): Promise<string>
+  /** 묶음 파일 ID 를 돌려준다 */
+  saveBundle(id: string | null, name: string, albums: AlbumSummary[], pin: string): Promise<string>
   setBundleOn(id: string, on: boolean): Promise<void>
   deleteBundle(id: string): Promise<void>
   error: string | null
+  clearError(): void
 }
 
-export function shareUrl(folderId: string) {
-  return `${location.origin}${location.pathname}#/s/${folderId}`
-}
-export function bundleUrl(fileId: string) {
-  return `${location.origin}${location.pathname}#/b/${fileId}`
+/** 비밀번호를 적은 목록. 같은 비밀번호면 링크도 그대로 둔다 */
+async function withLock(cur: Registry, kind: LockKind, id: string, pin: string): Promise<Registry> {
+  if (cur.locks?.[id]?.pin === pin) return cur
+  return { ...cur, locks: { ...cur.locks, [id]: { pin, token: await makeToken(kind, id, pin) } } }
 }
 
-/** 자동 묶음 이름: '2025년 여행 앨범 3권' / '2023–2025년 여행 앨범 4권' */
+/** 자동 묶음 이름: '2025년 앨범 3권' / '2023–2025년 앨범 4권' */
 export function autoBundleName(albums: AlbumSummary[]) {
   const ys = [...new Set(albums.map((a) => a.year))].sort()
   const y = ys.length === 1 ? `${ys[0]}년` : `${ys[0]}–${ys[ys.length - 1]}년`
-  return `${y} 여행 앨범 ${albums.length}권`
+  return `${y} 앨범 ${albums.length}권`
 }
+
+/** 켜진 묶음이 쓰고 있는 앨범 폴더인지 */
+const inBundle = (reg: Registry, fid: string) => reg.bundles.find((b) => b.on && b.folders.includes(fid))
+/** 한 권 공유가 켜졌는지. 적어 둔 목록이 아니라 실제 링크 권한을 따른다 (열려 있는 링크를 '꺼짐'으로 보이지 않게) */
+const isOpen = (reg: Registry, perm: Set<string>, fid: string) =>
+  perm.has(fid) && (reg.singles.includes(fid) || !inBundle(reg, fid))
 
 export function useShares(drive: DriveSource | null, albums: AlbumSummary[] | undefined): Shares | null {
   const [ids, setIds] = useState<Record<string, string>>({})
@@ -84,7 +104,16 @@ export function useShares(drive: DriveSource | null, albums: AlbumSummary[] | un
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    if (!drive || !albums) return
+    if (!drive) {
+      // 로그아웃: 이전 계정의 공유 상태를 잊는다
+      regRef.current = null
+      permRef.current = new Set()
+      setIds({})
+      setPerm(null)
+      setReg(null)
+      return
+    }
+    if (!albums) return
     let live = true
     ;(async () => {
       try {
@@ -122,6 +151,20 @@ export function useShares(drive: DriveSource | null, albums: AlbumSummary[] | un
     [ids, drive],
   )
 
+  /** 목록을 읽고 고치는 일은 하나씩 차례로: 빠르게 연달아 누르거나 다른 기기에서 바꿔도 서로 덮어쓰지 않게 */
+  const queue = useRef<Promise<unknown>>(Promise.resolve())
+  const inTurn = useCallback(
+    <T,>(job: (cur: Registry) => Promise<T>): Promise<T> => {
+      const p = queue.current.then(async () => {
+        if (!drive || !regRef.current) throw new Error('공유 상태를 아직 모릅니다')
+        return job(await drive.readJsonFile<Registry>(regRef.current.fileId))
+      })
+      queue.current = p.catch(() => {})
+      return p
+    },
+    [drive],
+  )
+
   const commit = useCallback(
     async (data: Registry) => {
       if (!drive || !regRef.current) return
@@ -150,29 +193,43 @@ export function useShares(drive: DriveSource | null, albums: AlbumSummary[] | un
   const release = useCallback(
     async (fids: string[], data: Registry) => {
       for (const f of fids) {
-        const used = data.singles.includes(f) || data.bundles.some((b) => b.on && b.folders.includes(f))
-        if (!used) await ensure(f, false)
+        if (!data.singles.includes(f) && !inBundle(data, f)) await ensure(f, false)
       }
     },
     [ensure],
   )
 
   const toggle = useCallback(
-    async (a: AlbumSummary) => {
-      const cur = regRef.current?.data
-      if (!drive || !cur) return false
-      const fid = await idOf(a)
-      const next = !cur.singles.includes(fid)
+    async (a: AlbumSummary, pin?: string) => {
+      const reg0 = regRef.current?.data
+      if (!drive || !reg0) return false
       setBusy((b) => new Set(b).add(a.id))
       setError(null)
+      let on = true
       try {
-        const data: Registry = { ...cur, singles: next ? [...cur.singles, fid] : cur.singles.filter((f) => f !== fid) }
-        if (next) await ensure(fid, true)
-        await commit(data)
-        if (!next) await release([fid], data)
-        return next
+        const fid = await idOf(a)
+        on = !isOpen(reg0, permRef.current, fid)
+        await inTurn(async (cur) => {
+          const others = cur.singles.filter((f) => f !== fid)
+          if (on) {
+            if (!pin) throw new Error('비밀번호가 필요합니다')
+            await commit({ ...(await withLock(cur, 's', fid, pin)), singles: [...others, fid] })
+            await ensure(fid, true).catch(async (e) => {
+              await commit({ ...cur, singles: others }).catch(() => {}) // 켜지 못했으면 목록에도 남기지 않는다
+              throw e
+            })
+          } else {
+            // 끌 때는 링크 권한부터 지운다: 지우지 못했으면 '공유 중'으로 남는다
+            const data = { ...cur, singles: others }
+            await release([fid], data)
+            await commit(data)
+            const b = inBundle(data, fid)
+            if (b) setError(`‘${b.name}’ 묶음에도 들어 있어 이 앨범은 계속 열립니다. 막으려면 그 묶음도 꺼 주세요.`)
+          }
+        })
+        return on
       } catch (e) {
-        setError(`공유를 ${next ? '켜지' : '끄지'} 못했습니다: ${(e as Error).message}`)
+        setError(on ? '공유를 켜지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.' : '공유를 끄지 못했습니다. 링크가 아직 열릴 수 있으니 다시 눌러 주세요.')
         throw e
       } finally {
         setBusy((b) => {
@@ -182,7 +239,20 @@ export function useShares(drive: DriveSource | null, albums: AlbumSummary[] | un
         })
       }
     },
-    [drive, idOf, ensure, commit, release],
+    [drive, idOf, inTurn, ensure, commit, release],
+  )
+
+  const setPin = useCallback(
+    async (kind: LockKind, id: string, pin: string) => {
+      setError(null)
+      try {
+        await inTurn(async (cur) => commit(await withLock(cur, kind, id, pin)))
+      } catch (e) {
+        setError('비밀번호를 저장하지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.')
+        throw e
+      }
+    },
+    [inTurn, commit],
   )
 
   const withBundle = useCallback(async <T,>(what: string, fn: () => Promise<T>): Promise<T> => {
@@ -191,7 +261,7 @@ export function useShares(drive: DriveSource | null, albums: AlbumSummary[] | un
     try {
       return await fn()
     } catch (e) {
-      setError(`묶음을 ${what} 못했습니다: ${(e as Error).message}`)
+      setError(`묶음을 ${what} 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.`)
       throw e
     } finally {
       setBundleBusy(false)
@@ -199,10 +269,9 @@ export function useShares(drive: DriveSource | null, albums: AlbumSummary[] | un
   }, [])
 
   const saveBundle = useCallback(
-    (id: string | null, name: string, list: AlbumSummary[]) =>
-      withBundle(id ? '저장하지' : '만들지', async () => {
-        const cur = regRef.current?.data
-        if (!drive || !cur) throw new Error('공유 상태를 아직 모릅니다')
+    (id: string | null, name: string, list: AlbumSummary[], pin: string) =>
+      withBundle(id ? '저장하지' : '만들지', () => inTurn(async (cur) => {
+        if (!drive) throw new Error('로그인이 필요합니다')
         const items: BundleAlbum[] = []
         for (const a of [...list].sort((x, y) => x.start.localeCompare(y.start))) {
           const folderId = await idOf(a)
@@ -220,63 +289,84 @@ export function useShares(drive: DriveSource | null, albums: AlbumSummary[] | un
         const doc: BundleDoc = { schema: 1, name, albums: items, updated_at: new Date().toISOString() }
         const folders = items.map((i) => i.folderId)
         const old = id ? cur.bundles.find((b) => b.id === id) : undefined
-        let fileId = id
-        if (fileId) await drive.updateJsonFile(fileId, doc)
-        else {
-          fileId = await drive.createJsonFile(await drive.sharesFolder(), `${name}.json`, doc)
-          await drive.setShared(fileId, true)
-        }
         const on = old ? old.on : true
-        if (on) for (const f of folders) await ensure(f, true)
-        const rec: BundleRec = { id: fileId, name, folders, on }
-        const data: Registry = {
-          ...cur,
-          bundles: old ? cur.bundles.map((b) => (b.id === id ? rec : b)) : [...cur.bundles, rec],
+        let fileId = id ?? ''
+        let data = cur
+        try {
+          // 파일 이름 앞에 '묶음 -': 이름을 '즐겨찾기'나 '목록'으로 지어도 내부 파일과 겹치지 않게
+          if (!id) fileId = await drive.createJsonFile(await drive.sharesFolder(), `묶음 - ${name}.json`, doc)
+          if (on) for (const f of folders) await ensure(f, true)
+          if (id) await drive.updateJsonFile(id, doc)
+          const rec: BundleRec = { id: fileId, name, folders, on }
+          data = { ...(await withLock(cur, 'b', fileId, pin)), bundles: old ? cur.bundles.map((b) => (b.id === id ? rec : b)) : [...cur.bundles, rec] }
+          await commit(data)
+          if (!id) await drive.setShared(fileId, true)
+        } catch (e) {
+          // 만들다 만 묶음과 그 때문에 연 권한을 남기지 않는다
+          if (!id) {
+            if (fileId) await drive.deleteFile(fileId).catch(() => {})
+            await commit(cur).catch(() => {})
+          }
+          await release(folders, cur).catch(() => {})
+          throw e
         }
-        await commit(data)
         if (old) await release(old.folders.filter((f) => !folders.includes(f)), data)
-        return bundleUrl(fileId)
-      }),
-    [drive, idOf, ensure, commit, release, withBundle],
+        return fileId
+      })),
+    [drive, idOf, inTurn, ensure, commit, release, withBundle],
   )
 
   const setBundleOn = useCallback(
     (id: string, on: boolean) =>
-      withBundle(on ? '켜지' : '끄지', async () => {
-        const cur = regRef.current?.data
-        const b = cur?.bundles.find((x) => x.id === id)
-        if (!drive || !cur || !b) return
-        if (on) for (const f of b.folders) await ensure(f, true)
-        await drive.setShared(id, on)
+      withBundle(on ? '켜지' : '끄지', () => inTurn(async (cur) => {
+        const b = cur.bundles.find((x) => x.id === id)
+        if (!drive || !b) return
         const data: Registry = { ...cur, bundles: cur.bundles.map((x) => (x.id === id ? { ...x, on } : x)) }
-        await commit(data)
-        if (!on) await release(b.folders, data)
-      }),
-    [drive, ensure, commit, release, withBundle],
+        if (on) {
+          try {
+            await commit(data)
+            for (const f of b.folders) await ensure(f, true)
+            await drive.setShared(id, true)
+          } catch (e) {
+            await commit(cur).catch(() => {})
+            await release(b.folders, cur).catch(() => {})
+            throw e
+          }
+        } else {
+          // 끌 때는 링크 권한부터 지운다
+          await drive.setShared(id, false)
+          await release(b.folders, data)
+          await commit(data)
+        }
+      })),
+    [drive, inTurn, ensure, commit, release, withBundle],
   )
 
   const deleteBundle = useCallback(
     (id: string) =>
-      withBundle('지우지', async () => {
-        const cur = regRef.current?.data
-        const b = cur?.bundles.find((x) => x.id === id)
-        if (!drive || !cur || !b) return
+      withBundle('지우지', () => inTurn(async (cur) => {
+        const b = cur.bundles.find((x) => x.id === id)
+        if (!drive || !b) return
         await drive.deleteFile(id).catch((e) => {
           if (!String((e as Error).message).includes('404')) throw e
         })
-        const data: Registry = { ...cur, bundles: cur.bundles.filter((x) => x.id !== id) }
-        await commit(data)
+        const locks = { ...cur.locks }
+        delete locks[id]
+        const data: Registry = { ...cur, locks, bundles: cur.bundles.filter((x) => x.id !== id) }
         await release(b.folders, data)
-      }),
-    [drive, commit, release, withBundle],
+        await commit(data)
+      })),
+    [drive, inTurn, commit, release, withBundle],
   )
+  const clearError = useCallback(() => setError(null), [])
 
   if (!drive) return null
   return {
-    isOn: (a) => (reg && perm && ids[a.id] ? reg.singles.includes(ids[a.id]) : undefined),
+    isOn: (a) => (reg && perm && ids[a.id] ? isOpen(reg, perm, ids[a.id]) : undefined),
     busy: (a) => busy.has(a.id),
     toggle,
-    link: async (a) => shareUrl(await idOf(a)),
+    lockOf: (id) => (id ? reg?.locks?.[id] : undefined),
+    setPin,
     bundles: reg ? reg.bundles : null,
     bundleBusy,
     folderOf: (a) => ids[a.id],
@@ -284,48 +374,84 @@ export function useShares(drive: DriveSource | null, albums: AlbumSummary[] | un
     setBundleOn,
     deleteBundle,
     error,
+    clearError,
   }
 }
 
-/** 공유 스위치 + 켜면 링크 창 */
-export function ShareSwitch({ shares, album, compact }: { shares: Shares; album: AlbumSummary; compact?: boolean }) {
-  const [dlg, setDlg] = useState<string | null>(null)
+/** 공유 스위치. 켜면 비밀번호를 정하고, 정하면 링크 창 */
+export function ShareSwitch({
+  shares,
+  album,
+  compact,
+  shelf,
+}: {
+  shares: Shares
+  album: AlbumSummary
+  compact?: boolean
+  /** 서재 선반: 글자가 앞, 스위치가 뒤. '공유 중'을 누르면 링크 창 */
+  shelf?: boolean
+}) {
+  const [dlg, setDlg] = useState<'pin' | 'link' | null>(null)
+  const fid = shares.folderOf(album)
+  const lock = shares.lockOf(fid)
   const state = shares.isOn(album)
   const busy = shares.busy(album)
 
-  const flip = async () => {
-    try {
-      const now = await shares.toggle(album)
-      if (now) setDlg(await shares.link(album))
-    } catch {
-      /* 오류 문장은 shares.error 로 보인다 */
-    }
+  const flip = () => {
+    if (state) shares.toggle(album).catch(() => {}) // 오류 문장은 shares.error 로 보인다
+    else setDlg('pin')
   }
+  const submit = async (pin: string) => {
+    if (state) await shares.setPin('s', fid!, pin)
+    else await shares.toggle(album, pin)
+    setDlg('link')
+  }
+  // 비밀번호가 없던 때 켠 공유는 먼저 비밀번호를 정한다
+  const openLink = () => setDlg(lock ? 'link' : 'pin')
 
   return (
     <div className={`share-row${compact ? ' compact' : ''}`} onClick={(e) => e.stopPropagation()}>
+      {shelf &&
+        (state && !busy ? (
+          <button className="share-text" onClick={openLink} title="공유 링크 다시 보기">
+            공유 중
+          </button>
+        ) : (
+          <span className="share-text">{busy ? '바꾸는 중…' : '공유'}</span>
+        ))}
       <button
         className={`switch${state ? ' on' : ''}`}
         role="switch"
         aria-checked={!!state}
         disabled={busy || state === undefined}
         onClick={flip}
+        aria-label={`${album.title} 링크 공유`}
         title={state ? '공유 끄기 (링크가 바로 막힙니다)' : '이 앨범만 링크로 공유'}
       >
         <span className="knob" />
       </button>
-      <span className="share-text">{busy ? '바꾸는 중…' : state ? '공유 중' : '공유'}</span>
-      {state && !busy && (
-        <button className="link-btn" onClick={async () => setDlg(await shares.link(album))}>
+      {!shelf && <span className="share-text">{busy ? '바꾸는 중…' : state ? '공유 중' : '공유'}</span>}
+      {!shelf && state && !busy && (
+        <button className="link-btn" onClick={openLink}>
           링크
         </button>
       )}
-      {dlg && (
+      {dlg === 'pin' && (
+        <PinDialog
+          initial={lock?.pin}
+          change={state}
+          action={state ? '저장' : '공유하기'}
+          onSubmit={submit}
+          onClose={() => setDlg(null)}
+        />
+      )}
+      {dlg === 'link' && lock && (
         <ShareDialog
+          lock={lock}
+          onPin={() => setDlg('pin')}
           message={`${album.start.slice(0, 4)} ${album.title} 앨범 함께 보기`}
-          url={dlg}
           note={`‘${album.title}’ 한 권만 볼 수 있는 링크입니다. 받은 사람은 로그인 없이 넘겨 보고, PDF 저장·인쇄도 할 수 있습니다.`}
-          foot="스위치를 끄면 이 링크는 바로 막힙니다. 다시 켜면 같은 링크가 다시 열립니다."
+          foot="스위치를 끄면 이 링크는 바로 막힙니다. 같은 비밀번호로 다시 켜면 같은 링크가 열립니다."
           onClose={() => setDlg(null)}
         />
       )}
@@ -333,62 +459,59 @@ export function ShareSwitch({ shares, album, compact }: { shares: Shares; album:
   )
 }
 
+/** 공유하다 생긴 문제: 서재에서도 앨범을 보는 중에도 화면 위에 보인다 */
+export function ShareAlert({ shares }: { shares: Shares | null | undefined }) {
+  if (!shares?.error) return null
+  return (
+    <div className="alert" role="alert">
+      <p>{shares.error}</p>
+      <button onClick={shares.clearError}>확인</button>
+    </div>
+  )
+}
+
 export function ShareDialog({
   message,
-  url,
+  lock,
+  onPin,
   note,
   foot,
   onClose,
 }: {
   message: string
-  url: string
+  lock: Lock
+  /** 비밀번호 바꾸기 */
+  onPin?: () => void
   note: string
   foot: string
   onClose: () => void
 }) {
-  const [copied, setCopied] = useState(false)
+  const url = lockUrl(lock.token)
+  const [copied, setCopied] = useState<boolean | null>(null) // null: 아직 누르지 않음
   // 카톡 미리보기 카드는 모든 앨범이 같으므로, 앨범 이름은 보내는 글에 함께 넣는다
   const canShare = typeof navigator.share === 'function'
-
-  useEffect(() => {
-    const on = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
-    window.addEventListener('keydown', on)
-    return () => window.removeEventListener('keydown', on)
-  }, [onClose])
 
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(`${message}\n${url}`)
+      setCopied(true)
     } catch {
       const t = document.createElement('textarea')
       t.value = `${message}\n${url}`
       document.body.appendChild(t)
       t.select()
-      document.execCommand('copy')
+      setCopied(document.execCommand('copy'))
       t.remove()
     }
-    setCopied(true)
   }
 
   return (
-    <div className="out-backdrop" onClick={onClose}>
-      <div className="out-dlg" role="dialog" aria-label="공유 링크" onClick={(e) => e.stopPropagation()}>
-        <div className="out-head">
-          <h3>공유 링크</h3>
-          <button className="out-x" onClick={onClose} aria-label="닫기">
-            ×
-          </button>
-        </div>
-        <div className="out-body">
-          <p className="out-note dim" style={{ marginTop: 0 }}>
-            {note}
-          </p>
-          <div className="share-msg">
-            <strong>{message}</strong>
-            <span>{url}</span>
-          </div>
-        </div>
-        <div className="out-actions">
+    <Dialog
+      title="공유 링크"
+      onClose={onClose}
+      foot={foot}
+      actions={
+        <>
           {canShare && (
             <button
               className="btn ghost"
@@ -400,9 +523,27 @@ export function ShareDialog({
           <button className="btn primary" onClick={copy}>
             {copied ? '복사했어요 ✓' : '글과 링크 복사'}
           </button>
-        </div>
-        <p className="out-note dim share-foot">{foot}</p>
+        </>
+      }
+    >
+      <p className="out-note dim" style={{ marginTop: 0 }}>
+        {note}
+      </p>
+      <div className="share-msg">
+        <strong>{message}</strong>
+        <span>{url}</span>
       </div>
-    </div>
+      <div className="share-pin">
+        <span>비밀번호</span>
+        <strong>{lock.pin}</strong>
+        {onPin && (
+          <button className="link-btn" onClick={onPin}>
+            바꾸기
+          </button>
+        )}
+      </div>
+      <p className="out-note dim">보내는 글에는 비밀번호가 들어가지 않습니다. 받는 분에게 따로 알려 주세요.</p>
+      {copied === false && <p className="out-error">복사하지 못했어요. 위의 링크를 길게 눌러 직접 복사해 주세요.</p>}
+    </Dialog>
   )
 }

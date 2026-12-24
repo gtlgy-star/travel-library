@@ -42,7 +42,14 @@ export function makeFakeDrive(): DriveSource {
       else perm.delete(id)
     },
   }
-  ;(window as unknown as { __fake: unknown }).__fake = { files, perm }
-  one = fake as unknown as DriveSource
+  // __fake.fail = 'setShared' 처럼 적으면 그 일이 실패한다 (인터넷이 끊긴 경우 시험)
+  const box = { files, perm, fail: '' }
+  ;(window as unknown as { __fake: unknown }).__fake = box
+  one = new Proxy(fake, {
+    get: (t, k) => {
+      if (k === box.fail) return () => Promise.reject(new Error('Drive 오류 500'))
+      return t[k as keyof typeof t]
+    },
+  }) as unknown as DriveSource
   return one
 }
