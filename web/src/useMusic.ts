@@ -4,7 +4,7 @@ import type { Source } from './sources'
 import type { Album } from './types'
 
 const KEY = 'memorium.music'
-const RISE = 10 // 초: 갑자기 커지지 않게 서서히
+const RISE = 5 // 초: 갑자기 커지지 않게 서서히
 const AGAIN = 2 // 초: 단추로 직접 다시 켤 때는 금방
 const LOUD = 0.55
 const FIRST = 5 // 이만큼의 쪽을 먼저 받고 나서 음악
