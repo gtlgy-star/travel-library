@@ -1,6 +1,7 @@
 import { PageFlip } from 'page-flip'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Dialog } from './Dialog'
+import { MusicButton, MusicNote } from './MusicButton'
 import { OutputDialog } from './Output'
 import { pagesName } from './range'
 import type { ViewerProps } from './PhoneViewer'
@@ -9,6 +10,7 @@ import type { Album, PageInfo } from './types'
 import { BrandMark } from './BrandMark'
 import { Icon } from './Icons'
 import { useFull } from './useFull'
+import { useMusic } from './useMusic'
 import { usePinch } from './usePinch'
 import { Zoom } from './Zoom'
 import { pageView, photoView, type ZoomView } from './zoomItems'
@@ -52,6 +54,7 @@ export function Reader({ source, summary, startPage, loaded, shares, sharedId, b
   const [touch] = useState(() => window.matchMedia('(pointer: coarse)').matches) // 태블릿: 밀기를 직접 처리한다
 
   const base = summary.folder
+  const music = useMusic(source, base, album, !!sharedId)
   const total = album?.pages.length ?? summary.page_count
 
   const setMode = (m: Mode, remember = true) => {
@@ -375,6 +378,7 @@ export function Reader({ source, summary, startPage, loaded, shares, sharedId, b
         </div>
         <div className="bar-actions">
           {shares && <ShareSwitch shares={shares} album={summary} compact />}
+          <MusicButton music={music} className="rbtn" label />
           <button className="rbtn" onClick={() => setHelp('full')}>
             <Icon name="help" />
             도움말
@@ -426,6 +430,7 @@ export function Reader({ source, summary, startPage, loaded, shares, sharedId, b
             </button>
           </>
         )}
+        {full && <MusicButton music={music} className="pv-music" />}
         {full && (
           <button className="full-x" onClick={leaveFull} aria-label="화면 작게" title="화면 작게">
             <Icon name="shrink" />
@@ -502,6 +507,7 @@ export function Reader({ source, summary, startPage, loaded, shares, sharedId, b
         </footer>
       )}
 
+      <MusicNote music={music} />
       {mag && (
         <button className="pv-flat" onClick={flat}>
           <Icon name="back" />

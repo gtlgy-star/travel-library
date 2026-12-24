@@ -4,6 +4,7 @@ import { BrandMark } from './BrandMark'
 import { FullNote } from './FullNote'
 import { Dialog } from './Dialog'
 import { Icon } from './Icons'
+import { MusicButton, MusicNote } from './MusicButton'
 import { OutputDialog } from './Output'
 import './phone.css'
 import { Reader } from './Reader'
@@ -12,6 +13,7 @@ import type { Source } from './sources'
 import type { Album, AlbumSummary } from './types'
 import { useFull } from './useFull'
 import { useModal } from './useModal'
+import { useMusic } from './useMusic'
 import { useOwnPinch, usePinch } from './usePinch'
 import { Zoom } from './Zoom'
 import { photoView, type ZoomView } from './zoomItems'
@@ -83,6 +85,7 @@ function PhoneViewer({ source, summary, startPage, loaded, sharedId, shares, bac
   const { full, rot, enterFull, leaveFull } = useFull(rootRef)
 
   const base = summary.folder
+  const music = useMusic(source, base, album, !!sharedId)
   const im = full || (wide && !bars) // 앨범과 넘김 버튼만
   const dbl = im || wide || two
   const total = album?.pages.length ?? summary.page_count
@@ -467,6 +470,9 @@ function PhoneViewer({ source, summary, startPage, loaded, sharedId, shares, bac
           <Icon name="shrink" />
         </button>
       )}
+
+      <MusicButton music={music} className="pv-music" />
+      <MusicNote music={music} blank={geo && im ? geo.side + 52 : 0} />
 
       {sheet && album && (
         <Sheet onClose={() => setSheet(false)}>

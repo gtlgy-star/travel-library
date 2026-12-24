@@ -64,6 +64,7 @@ export interface Album {
   pages: PageInfo[]
   photos: PhotoInfo[]
   stats: { photos_total: number; photos_selected: number; distance_km: number; stops: number; days: number }
+  design?: { scores?: Record<string, number> } // 엔진이 사진 내용을 보고 매긴 점수 (음악 고르기)
 }
 
 /** 공유 링크로 연 앨범: 서재 목록 없이 album.json 만으로 요약을 만든다 */
