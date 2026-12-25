@@ -14,6 +14,8 @@
 .logo img { height: clamp(52px, 23vh - 85px, 111px); height: clamp(52px, 23dvh - 85px, 111px); width: auto; display: block; }
 .logo-name { height: 12px; aspect-ratio: 638 / 58; margin-top: clamp(8px, 1.9vh, 16px); background: var(--logo); -webkit-mask: url(./brand/name.webp) center / contain no-repeat; mask: url(./brand/name.webp) center / contain no-repeat; }
 .logo-slogan { margin-top: clamp(6px, 1.5vh, 13px); font-size: 14px; line-height: 1.35; letter-spacing: .02em; color: var(--muted); }
+/* 원본 로고처럼 MEMORIUM 아래 금색 짧은 실선 (빼지 않는다: 사용자 결정 2026-12-25) */
+.logo-slogan::before { content: ''; display: block; width: 26px; height: 2px; margin: 0 auto clamp(5px, 1.3vh, 12px); background: #f5cd7a; }
 .pv.wide .logo img { height: clamp(60px, 28vh, 111px); }
 .pv-error { position: absolute; display: grid; justify-items: center; gap: 6px; color: var(--muted); text-align: center; }
 .pv-error p { margin: 0; }
@@ -109,7 +111,7 @@
 /* ---------------- 펼치기 전: 조명을 받은 독서대 */
 .pv-intro { position: absolute; inset: 0; z-index: 10; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; overflow: hidden; background: linear-gradient(#1c1410, #241a14 58%, #17110e); transition: opacity .55s .45s; }
 .pv-intro-top { position: relative; z-index: 3; text-align: center; padding-top: calc(20px + env(safe-area-inset-top)); }
-.pv-scene { --w: min(62vw, 37vh, (100vh - 290px) / 1.42); position: relative; isolation: isolate; display: grid; place-items: end center; }
+.pv-scene { --w: min(62vw, 37vh, (100vh - 304px) / 1.42); position: relative; isolation: isolate; display: grid; place-items: end center; }
 .pv-scene::after { content: ''; position: absolute; z-index: -3; left: -20vw; right: -100vw; bottom: 0; height: 23%; background: linear-gradient(#8a6248, transparent 3px), linear-gradient(transparent 20%, #1d1410), var(--gh) 0 0/640px 150px, linear-gradient(#5d3f2d, #3a271c); }
 .pv-beam { position: absolute; z-index: -2; left: 50%; bottom: 4%; width: calc(var(--w) * 2.3); height: 120%; transform: translateX(-50%); filter: blur(16px); pointer-events: none; transition: opacity .5s; }
 .pv-beam::before { content: ''; position: absolute; inset: 0; clip-path: polygon(43% 0, 57% 0, 96% 100%, 4% 100%); background: linear-gradient(rgba(255, 214, 158, .05), rgba(255, 206, 146, .32) 45%, rgba(255, 206, 146, .12)); }
