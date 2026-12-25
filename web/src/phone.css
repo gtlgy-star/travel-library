@@ -23,6 +23,7 @@
 
 .pv-top { position: relative; text-align: center; padding: calc(14px + env(safe-area-inset-top)) 20px 0; }
 .pv-top h1 { font-weight: 700; font-size: 20px; line-height: 1.4; letter-spacing: -.01em; margin: 12px 0 0; }
+.pv-home { display: inline-block; text-decoration: none; }
 .pv-top p { margin: 1px 0 0; font-size: 14px; color: var(--muted); }
 .pv-back { position: absolute; z-index: 2; left: 6px; top: calc(2px + env(safe-area-inset-top)); min-height: 44px; padding: 0 10px; display: flex; align-items: center; gap: 5px; color: var(--ink); text-decoration: none; font-size: 14px; }
 

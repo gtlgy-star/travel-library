@@ -8,12 +8,24 @@ import type { Removals } from './removals'
 import { ShareAlert, ShareSwitch, type BundleRec, type Shares } from './Share'
 import { Book, period } from './Shelf'
 import type { Source } from './sources'
-import { useTheme } from './theme'
+import { BRAND, useTheme } from './theme'
 import type { AlbumSummary, LibraryIndex } from './types'
 
-export function Brand() {
+/** 위쪽 이름 카드: 누르면 서재 첫 화면으로 */
+export function Brand({ onHome }: { onHome?: () => void }) {
   return (
-    <a className="brand" href="#/">
+    <a
+      className="brand"
+      href="#/"
+      aria-label={onHome && `${BRAND} 첫 화면으로`}
+      onClick={
+        onHome &&
+        ((e) => {
+          e.preventDefault() // 이미 서재 안이므로 주소는 그대로 두고 화면만 되돌린다
+          onHome()
+        })
+      }
+    >
       <BrandMark slogan />
     </a>
   )
@@ -111,6 +123,16 @@ export function Library({
     fn()
   }
 
+  // 열어 둔 메뉴 화면과 고른 연도·지역을 모두 풀고 맨 위로
+  const home = () => {
+    setMenu(false)
+    setManage(false)
+    setPick(null)
+    setDel(null)
+    pickYear(null)
+    scrollTo(0, 0)
+  }
+
   const intro = latest && (
     <>
       <p className="kick">최근 앨범</p>
@@ -127,7 +149,7 @@ export function Library({
   return (
     <div className="mem-wrap">
       <header className="head">
-        <Brand />
+        <Brand onHome={home} />
         <div className="acts" ref={menuRef}>
           <ThemeButton />
           <button className="ib menu-btn" onClick={() => setMenu((m) => !m)} aria-expanded={menu} aria-label="메뉴">

@@ -1,6 +1,7 @@
 import { PageFlip } from 'page-flip'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { BrandMark, Logo } from './BrandMark'
+import { BRAND } from './theme'
 import { FullNote } from './FullNote'
 import { Dialog } from './Dialog'
 import { Icon } from './Icons'
@@ -382,7 +383,14 @@ function PhoneViewer({ source, summary, startPage, loaded, sharedId, shares, bac
             {back.label}
           </a>
         )}
-        <BrandMark />
+        {back?.href === '#/' ? (
+          // 관리자: 이름 카드를 누르면 서재 첫 화면으로 (공유받은 사람에게는 서재가 없다)
+          <a className="pv-home" href="#/" aria-label={`${BRAND} 첫 화면으로`}>
+            <BrandMark />
+          </a>
+        ) : (
+          <BrandMark />
+        )}
         <h1>{summary.title}</h1>
         <p>{when(summary)}</p>
       </header>
