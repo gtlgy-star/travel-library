@@ -14,8 +14,8 @@
 .logo img { height: clamp(52px, 23vh - 85px, 111px); height: clamp(52px, 23dvh - 85px, 111px); width: auto; display: block; }
 .logo-name { height: 12px; aspect-ratio: 638 / 58; margin-top: clamp(8px, 1.9vh, 16px); background: var(--logo); -webkit-mask: url(./brand/name.webp) center / contain no-repeat; mask: url(./brand/name.webp) center / contain no-repeat; }
 .logo-slogan { margin-top: clamp(6px, 1.5vh, 13px); font-size: 14px; line-height: 1.35; letter-spacing: .02em; color: var(--muted); }
-/* 원본 로고처럼 MEMORIUM 아래 금색 짧은 실선 (빼지 않는다: 사용자 결정 2026-12-25) */
-.logo-slogan::before { content: ''; display: block; width: 26px; height: 2px; margin: 0 auto clamp(5px, 1.3vh, 12px); background: #f5cd7a; }
+/* 원본 로고처럼 MEMORIUM 아래 금색 짧고 얇은 실선 (빼지도, 두껍게 하지도 않는다: 사용자 결정 2026-12-25) */
+.logo-slogan::before { content: ''; display: block; width: 22px; height: 1px; margin: 0 auto clamp(5px, 1.3vh, 12px); background: #f5cd7a; }
 .pv.wide .logo img { height: clamp(60px, 28vh, 111px); }
 .pv-error { position: absolute; display: grid; justify-items: center; gap: 6px; color: var(--muted); text-align: center; }
 .pv-error p { margin: 0; }
