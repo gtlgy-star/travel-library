@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { BundleView } from './BundleView'
+import { forgetRemovals, useRemovals } from './removals'
 import { forgetFavorites, useFavorites } from './favorites'
 import { Brand, Library, ThemeButton } from './Library'
 import { LockedView } from './LockedView'
@@ -60,13 +61,16 @@ function OwnerApp({ hash }: { hash: string }) {
   const source = useMemo(() => makeSource(), [])
   const drive = source instanceof DriveSource ? source : null
   const [signedIn, setSignedIn] = useState(drive ? drive.signedIn : true)
-  const [index, setIndex] = useState<LibraryIndex | null>(null)
+  const [full, setIndex] = useState<LibraryIndex | null>(null)
   const [error, setError] = useState<string | null>(null)
   // 개발용: ?local&fakeshare 이면 메모리 안의 가짜 Drive 로 공유 화면을 시험한다 (배포판에서는 빠짐)
   const fake = useMemo(
     () => (import.meta.env.DEV && new URLSearchParams(location.search).has('fakeshare') ? makeFakeDrive() : null),
     [],
   )
+  const removals = useRemovals(fake ?? (signedIn ? drive : null), full)
+  // 지우기로 한 앨범은 정리되기 전에도 서재에서 보이지 않는다
+  const index = useMemo(() => full && { ...full, albums: full.albums.filter((a) => !removals?.ids.has(a.id)) }, [full, removals?.ids])
   const shares = useShares(fake ?? (signedIn ? drive : null), index?.albums)
 
   const favorites = useFavorites(fake ?? (signedIn ? drive : null))
@@ -155,6 +159,7 @@ function OwnerApp({ hash }: { hash: string }) {
       source={source}
       shares={shares}
       favorites={favorites}
+      removals={removals}
       index={index}
       error={error}
       onReload={load}
@@ -163,6 +168,7 @@ function OwnerApp({ hash }: { hash: string }) {
           ? () => {
               drive.signOut()
               forgetFavorites()
+              forgetRemovals()
               setIndex(null)
               setError(null)
               setSignedIn(false)

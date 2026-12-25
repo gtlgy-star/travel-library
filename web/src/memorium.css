@@ -236,3 +236,17 @@ html[data-mem=light] { background: #f4efe7; }
   .mem .pick-help, .mem .pick-bar { font-size: 15px; }
 }
 @media (prefers-reduced-motion: reduce) { .mem, .mem * { transition: none !important; } }
+
+/* 앨범 지우기 */
+.mem .rm-notes { margin: 0 var(--pad) 18px; display: grid; gap: 8px; }
+.mem .rm-notes > div { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 8px 8px 8px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 4px; }
+.mem .rm-notes p { margin: 0; font-size: 15px; line-height: 1.5; word-break: keep-all; }
+.mem .rm-notes .error { padding: 0; }
+.rm-album { display: flex; align-items: center; gap: 16px; margin: 6px 0 14px; }
+.rm-album :is(img, span) { width: 64px; height: 80px; object-fit: cover; background: var(--paper-2); flex: none; border-radius: 2px; }
+.rm-album p { margin: 0; color: var(--muted); }
+.rm-album strong { display: block; font-size: 18px; color: var(--ink); }
+.rm-list { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+.rm-sure { display: flex; align-items: center; gap: 12px; min-height: 52px; margin-top: 12px; padding: 6px 14px; border: 1px solid var(--control); border-radius: 4px; cursor: pointer; }
+.rm-sure input { width: 22px; height: 22px; flex: none; margin: 0; accent-color: var(--danger); }
+.btn.danger { border-color: var(--danger); color: var(--danger); }

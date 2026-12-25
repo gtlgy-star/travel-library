@@ -70,6 +70,8 @@ export interface Shares {
   saveBundle(id: string | null, name: string, albums: AlbumSummary[], pin: string): Promise<string>
   setBundleOn(id: string, on: boolean): Promise<void>
   deleteBundle(id: string): Promise<void>
+  /** 지울 앨범을 모든 공유에서 뺀다: 한 권 공유, 묶음, 링크 권한 */
+  dropAlbum(a: AlbumSummary): Promise<void>
   error: string | null
   clearError(): void
 }
@@ -81,7 +83,7 @@ async function withLock(cur: Registry, kind: LockKind, id: string, pin: string):
 }
 
 /** 자동 묶음 이름: '2025년 앨범 3권' / '2023–2025년 앨범 4권' */
-export function autoBundleName(albums: AlbumSummary[]) {
+export function autoBundleName(albums: { year: number }[]) {
   const ys = [...new Set(albums.map((a) => a.year))].sort()
   const y = ys.length === 1 ? `${ys[0]}년` : `${ys[0]}–${ys[ys.length - 1]}년`
   return `${y} 앨범 ${albums.length}권`
@@ -358,6 +360,34 @@ export function useShares(drive: DriveSource | null, albums: AlbumSummary[] | un
       })),
     [drive, inTurn, commit, release, withBundle],
   )
+
+  const dropAlbum = useCallback(
+    async (a: AlbumSummary) => {
+      const fid = await idOf(a)
+      await inTurn(async (cur) => {
+        if (!drive) return
+        const bundles: BundleRec[] = []
+        for (const b of cur.bundles) {
+          if (!b.folders.includes(fid)) {
+            bundles.push(b)
+            continue
+          }
+          const doc = await drive.readJsonFile<BundleDoc>(b.id)
+          const left = doc.albums.filter((x) => x.folderId !== fid)
+          // '2025년 앨범 3권' 같은 자동 이름이면 권수도 맞춘다
+          const name = left.length && doc.name === autoBundleName(doc.albums) ? autoBundleName(left) : b.name
+          if (left.length) {
+            await drive.updateJsonFile(b.id, { ...doc, name, albums: left, updated_at: new Date().toISOString() })
+            bundles.push({ ...b, name, folders: b.folders.filter((f) => f !== fid) })
+          } else await drive.setShared(b.id, false).then(() => drive.deleteFile(b.id)) // 이 앨범뿐이던 묶음
+        }
+        const data = { ...cur, singles: cur.singles.filter((f) => f !== fid), bundles }
+        await release([fid], data)
+        if (data.singles.length !== cur.singles.length || cur.bundles.some((b) => b.folders.includes(fid))) await commit(data)
+      })
+    },
+    [drive, idOf, inTurn, release, commit],
+  )
   const clearError = useCallback(() => setError(null), [])
 
   if (!drive) return null
@@ -373,6 +403,7 @@ export function useShares(drive: DriveSource | null, albums: AlbumSummary[] | un
     saveBundle,
     setBundleOn,
     deleteBundle,
+    dropAlbum,
     error,
     clearError,
   }

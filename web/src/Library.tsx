@@ -3,6 +3,8 @@ import { BrandMark } from './BrandMark'
 import { BundleShelf, PickBar } from './Bundles'
 import type { Favorites } from './favorites'
 import { Icon } from './Icons'
+import { RemoveDialog, RemovalNotes } from './Remove'
+import type { Removals } from './removals'
 import { ShareAlert, ShareSwitch, type BundleRec, type Shares } from './Share'
 import { Book, period } from './Shelf'
 import type { Source } from './sources'
@@ -33,6 +35,7 @@ export function Library({
   source,
   shares,
   favorites,
+  removals,
   index,
   error,
   onReload,
@@ -41,6 +44,7 @@ export function Library({
   source: Source
   shares: Shares | null
   favorites: Favorites
+  removals: Removals | null
   index: LibraryIndex | null
   error: string | null
   onReload: () => void
@@ -52,6 +56,8 @@ export function Library({
   const [manage, setManage] = useState(false) // 공유 묶음 관리 펼침
   // 공유 묶음: 앨범 고르기 (editing: 고치는 묶음)
   const [pick, setPick] = useState<{ sel: Set<string>; editing: BundleRec | null } | null>(null)
+  // 앨범 지우기: 표지를 눌러 고른다 (null: 아님, 'pick': 고르는 중)
+  const [del, setDel] = useState<'pick' | AlbumSummary | null>(null)
   const menuRef = useRef<HTMLDivElement>(null)
 
   // 여행 날짜가 최근인 것부터
@@ -131,12 +137,18 @@ export function Library({
           {menu && (
             <div className="menu">
               {shares?.bundles && albums.length > 1 && (
-                <button onClick={run(() => setPick({ sel: new Set(), editing: null }))}>여러 권 묶어 공유</button>
+                <button onClick={run(() => {
+                  setDel(null)
+                  setPick({ sel: new Set(), editing: null })
+                })}>여러 권 묶어 공유</button>
               )}
               {shares?.bundles && shares.bundles.length > 0 && (
                 <button onClick={run(() => setManage(true))}>공유 묶음 관리</button>
               )}
               <button onClick={run(onReload)}>새 앨범 확인</button>
+              {removals && shares?.bundles && albums.length > 0 && !pick && (
+                <button onClick={run(() => setDel('pick'))}>앨범 지우기</button>
+              )}
               {onSignOut && <button onClick={run(onSignOut)}>로그아웃</button>}
             </div>
           )}
@@ -152,6 +164,7 @@ export function Library({
         </p>
       )}
       <ShareAlert shares={shares} />
+      {removals && <RemovalNotes removals={removals} />}
       {favorites.error && <p className="error">{favorites.error}</p>}
       {!index && !error && <p className="wait">서재를 여는 중…</p>}
       {index && albums.length === 0 && <p className="wait">아직 앨범이 없습니다. 여행을 다녀오면 이곳에 꽂힙니다.</p>}
@@ -176,7 +189,9 @@ export function Library({
 
       {pick && <p className="pick-help">함께 보낼 앨범의 표지를 누르세요. 다시 누르면 빠집니다.</p>}
 
-      {latest && !pick && (
+      {del && <p className="pick-help">지울 앨범의 표지를 누르세요. 한 번 더 확인한 뒤에 지웁니다.</p>}
+
+      {latest && !pick && !del && (
         <>
           <section className="scene" aria-label="최근 앨범">
             <div className="stage3">
@@ -252,12 +267,37 @@ export function Library({
                 shares={shares}
                 favorites={favorites}
                 picked={pick?.sel.has(a.id)}
-                onPick={pick ? () => togglePick(a.id) : undefined}
+                onPick={pick ? () => togglePick(a.id) : del ? () => setDel(a) : undefined}
               />
             ))}
           </div>
         </section>
       ))}
+
+      {del && (
+        <div className="pick-bar" role="region" aria-label="앨범 지우기">
+          <span>지울 앨범 고르기</span>
+          <div className="pick-actions">
+            <button className="btn primary" onClick={() => setDel(null)}>
+              그만두기
+            </button>
+          </div>
+        </div>
+      )}
+      {del && del !== 'pick' && shares && removals && (
+        <RemoveDialog
+          key={del.id}
+          source={source}
+          album={del}
+          shares={shares}
+          removals={removals}
+          onClose={() => setDel('pick')}
+          onDone={() => {
+            setDel(null)
+            scrollTo(0, 0) // 되돌리기 안내가 맨 위에 있다
+          }}
+        />
+      )}
 
       {pick && shares && (
         <PickBar
