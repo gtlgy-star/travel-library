@@ -1,6 +1,6 @@
 import { PageFlip } from 'page-flip'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { BrandMark } from './BrandMark'
+import { BrandMark, Logo } from './BrandMark'
 import { FullNote } from './FullNote'
 import { Dialog } from './Dialog'
 import { Icon } from './Icons'
@@ -555,7 +555,7 @@ function PhoneViewer({ source, summary, startPage, loaded, sharedId, shares, bac
                 {back.label}
               </a>
             )}
-            <BrandMark slogan />
+            <Logo />
           </div>
           <div className="pv-scene">
             <span className="pv-beam" />
