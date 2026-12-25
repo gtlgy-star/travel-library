@@ -56,8 +56,10 @@
 .pv-sheet small { display: block; font-size: 14px; color: var(--muted); }
 
 /* 배경음악 켜기·끄기: 세로는 오른쪽 위, 가로는 '화면 작게' 바로 아래 빈 자리 */
-.pv-music { position: absolute; z-index: 11; top: calc(4px + env(safe-area-inset-top)); right: calc(4px + env(safe-area-inset-right)); width: 44px; height: 44px; display: grid; place-items: center; color: var(--accent); }
-.pv-music[aria-pressed='false'] { color: var(--muted); }
+.pv-music { position: absolute; z-index: 11; top: calc(4px + env(safe-area-inset-top)); right: calc(4px + env(safe-area-inset-right)); width: 44px; height: 44px; display: grid; place-items: center; }
+.music-btn { display: grid; place-items: center; align-content: center; gap: 1px; color: #f5cd7a; }
+.music-btn[aria-pressed='false'] { color: #968a7d; }
+.music-btn span { min-width: 26px; text-align: center; font-size: 12px; font-weight: 600; line-height: 13px; letter-spacing: .03em; }
 .im > .pv-music, .im .stage > .pv-music { top: 46px; right: max(1px, env(safe-area-inset-right)); }
 .rot > .pv-music, .rot .stage > .pv-music { right: max(1px, env(safe-area-inset-bottom)); }
 :is(.pv, .reader).mag .pv-music { opacity: 0; pointer-events: none; }

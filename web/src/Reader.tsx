@@ -378,7 +378,7 @@ export function Reader({ source, summary, startPage, loaded, shares, sharedId, b
         </div>
         <div className="bar-actions">
           {shares && <ShareSwitch shares={shares} album={summary} compact />}
-          <MusicButton music={music} className="rbtn" label />
+          <MusicButton music={music} className="rbtn" />
           <button className="rbtn" onClick={() => setHelp('full')}>
             <Icon name="help" />
             도움말

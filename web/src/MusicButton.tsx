@@ -10,11 +10,12 @@ export function MusicNote({ music, blank = 0 }: { music: { note: boolean }; blan
   )
 }
 
-export function MusicButton({ music, className, label }: { music: { has: boolean; on: boolean; toggle: () => void }; className: string; label?: boolean }) {
+/** 음표와 그 아래 ON/OFF: 지금 소리가 나는지 */
+export function MusicButton({ music, className }: { music: { has: boolean; on: boolean; toggle: () => void }; className: string }) {
   if (!music.has) return null
   return (
     <button
-      className={className}
+      className={`${className} music-btn`}
       aria-pressed={music.on}
       aria-label={music.on ? '음악 끄기' : '음악 켜기'}
       title={music.on ? '음악 끄기' : '음악 켜기'}
@@ -24,7 +25,7 @@ export function MusicButton({ music, className, label }: { music: { has: boolean
       }}
     >
       <Icon name={music.on ? 'music' : 'mute'} />
-      {label && (music.on ? '음악 끄기' : '음악 켜기')}
+      <span aria-hidden="true">{music.on ? 'ON' : 'OFF'}</span>
     </button>
   )
 }
