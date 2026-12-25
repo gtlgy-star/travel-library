@@ -4,7 +4,7 @@ import './memorium.css'
 /** MEMORIUM 테마: 검은(월넛) 서재가 기본, 밝은(원목) 서재는 선택. 고른 테마는 이 기기에 기억한다. */
 export type Theme = 'dark' | 'light'
 const KEY = 'memorium.theme'
-export const BRAND = 'MEMORIUM'
+export const BRAND = 'MEMORIDAM'
 export const SLOGAN = '당신의 순간, 기억에 담다.'
 
 function saved(): Theme {

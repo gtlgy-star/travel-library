@@ -31,7 +31,7 @@ export function SharedView({
     made.source
       ?.json<Album>('album.json')
       .then((a) => {
-        if (!back) document.title = `${a.title} — MEMORIUM`
+        if (!back) document.title = `${a.title} — MEMORIDAM`
         setAlbum(a)
       })
       .catch((e) => setError(String(e?.message ?? e)))

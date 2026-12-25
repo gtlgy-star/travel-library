@@ -34,7 +34,7 @@ export function BundleView({
   useEffect(() => {
     fetchBundle<BundleDoc>(id)
       .then((d) => {
-        document.title = `${d.name} — MEMORIUM`
+        document.title = `${d.name} — MEMORIDAM`
         setDoc(d)
       })
       .catch((e) => setError(String(e?.message ?? e)))
