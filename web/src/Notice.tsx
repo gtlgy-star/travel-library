@@ -1,15 +1,18 @@
 import type { ReactNode } from 'react'
+import { BetaChip, Maker } from './About'
 import { BrandMark } from './BrandMark'
 import { Mem } from './theme'
 
-/** 브랜드와 안내만 있는 화면 (여는 중, 열 수 없음, 카카오톡 안내) */
-export function Notice({ title, children }: { title?: string; children?: ReactNode }) {
+/** 브랜드와 안내만 있는 화면 (여는 중, 열 수 없음, 카카오톡 안내). beta: 공유받은 사람이 처음 만나는 화면 */
+export function Notice({ title, beta, children }: { title?: string; beta?: boolean; children?: ReactNode }) {
   return (
     <Mem>
       <div className="door">
+        {beta && <BetaChip />}
         <BrandMark slogan />
         {title && <h1>{title}</h1>}
         {children}
+        {beta && <Maker />}
       </div>
     </Mem>
   )

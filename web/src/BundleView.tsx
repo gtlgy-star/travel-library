@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { BetaChip, Maker } from './About'
 import { BrandMark } from './BrandMark'
 import { ThemeButton } from './Library'
 import { Failed, Notice } from './Notice'
@@ -66,6 +67,7 @@ export function BundleView({
           </div>
         </header>
         <div className="set-title">
+          <BetaChip />
           <h1>{doc.name}</h1>
           <p>앨범 {doc.albums.length}권 · 표지를 누르면 펼쳐집니다</p>
         </div>
@@ -74,6 +76,7 @@ export function BundleView({
             <SharedBook key={a.folderId} item={a} href={`${base}/a/${encodeURIComponent(keyOf(a.folderId))}`} />
           ))}
         </div>
+        <Maker />
       </div>
     </Mem>
   )

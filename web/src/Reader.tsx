@@ -7,6 +7,7 @@ import { pagesName } from './range'
 import type { ViewerProps } from './PhoneViewer'
 import { ShareAlert, ShareSwitch } from './Share'
 import type { Album, PageInfo } from './types'
+import { BetaChip } from './About'
 import { BrandMark } from './BrandMark'
 import { Icon } from './Icons'
 import { useFull } from './useFull'
@@ -367,7 +368,10 @@ export function Reader({ source, summary, startPage, loaded, shares, sharedId, b
               {back.label}
             </a>
           ) : (
-            <BrandMark />
+            <>
+              <BrandMark />
+              <BetaChip short />
+            </>
           )}
         </div>
         <div className="reader-title">

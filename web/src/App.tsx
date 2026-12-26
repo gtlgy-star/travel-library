@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Story } from './About'
 import { AlbumWithVideo } from './AlbumWithVideo'
 import { BundleView } from './BundleView'
 import { forgetRemovals, useRemovals } from './removals'
@@ -36,6 +37,7 @@ function openOld(hash: string) {
 
 export default function App() {
   const hash = useHash()
+  if (hash === '#/story') return <Story />
   // 비밀번호가 있는 공유 링크(#/p/<글자>[/a/<앨범>][/<쪽>]): 한 권이거나 묶음. 영상 새 창은 뒤에 /v/<초>/<몇 번째>
   const p = hash.match(/^#\/p\/([\w-]+)(?:\/a\/([^/?]+))?(?:\/v\/(\d+)\/(\d+)|\/(\d+))?/)
   if (p)

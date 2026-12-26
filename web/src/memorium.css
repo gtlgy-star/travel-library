@@ -253,3 +253,25 @@ html[data-mem=light] { background: #f4efe7; }
 .rm-sure { display: flex; align-items: center; gap: 12px; min-height: 52px; margin-top: 12px; padding: 6px 14px; border: 1px solid var(--control); border-radius: 4px; cursor: pointer; }
 .rm-sure input { width: 22px; height: 22px; flex: none; margin: 0; accent-color: var(--danger); }
 .btn.danger { border-color: var(--danger); color: var(--danger); }
+
+/* ---------------- 개발 중 표시와 만든 사람 */
+.beta { display: inline-block; padding: 5px 14px; border: 1px solid var(--logo, #dcc39b); border-radius: 20px; color: var(--logo, #dcc39b); font-size: 13px; line-height: 1.5; font-weight: 500; white-space: nowrap; }
+.maker { text-align: center; font-size: 14px; line-height: 1.6; color: var(--muted); }
+.maker p { margin: 0; text-wrap: balance; }
+.mem .maker p { font-size: 14px; }
+.maker b { font-weight: 600; color: var(--ink); }
+.maker a { display: inline-flex; align-items: center; min-height: 44px; color: var(--muted); text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--control); }
+.maker a:hover { color: var(--ink); }
+.mem .door .maker { max-width: 340px; padding-top: 18px; border-top: 1px solid var(--line); word-break: keep-all; }
+.mem .mem-wrap > .maker { padding: 40px var(--pad) calc(32px + env(safe-area-inset-bottom)); word-break: keep-all; }
+.mem .set-title .beta { margin-bottom: 14px; }
+
+.mem .story main { width: min(100%, 640px); margin: 0 auto; padding: 28px 24px 0; font-size: 17px; line-height: 1.75; word-break: keep-all; }
+.mem .story-back { display: flex; align-items: center; gap: 8px; min-height: 46px; margin: 0 0 22px -4px; color: var(--muted); font-size: 16px; }
+.mem .story h1 { margin: 16px 0 14px; font-size: clamp(28px, 5vw, 36px); line-height: 1.35; }
+.mem .story h2 { margin: 38px 0 10px; font-size: 20px; line-height: 1.4; }
+.mem .story ul { margin: 0; padding-left: 1.2em; }
+.mem .story li + li { margin-top: 5px; }
+.mem .story li::marker { color: var(--accent); }
+.mem .story textarea { display: block; width: 100%; margin-top: 14px; padding: 14px 16px; border: 1px solid var(--control); border-radius: 4px; background: var(--panel); color: var(--ink); font: inherit; line-height: 1.6; resize: vertical; }
+.mem .story-send { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }

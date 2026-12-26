@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { Maker } from './About'
 import { BrandMark } from './BrandMark'
 import { BundleShelf, PickBar } from './Bundles'
 import type { Favorites } from './favorites'
@@ -324,6 +325,8 @@ export function Library({
           }}
         />
       )}
+
+      {index && <Maker />}
 
       {pick && shares && (
         <PickBar

@@ -61,7 +61,7 @@ export function LockedView({ token, albumId, startPage, watch }: { token: string
   }
 
   return (
-    <Notice title="비밀번호를 입력해 주세요">
+    <Notice title="비밀번호를 입력해 주세요" beta>
       <p>보낸 분이 알려 준 숫자 4자리입니다.</p>
       <form
         className="pin-form"

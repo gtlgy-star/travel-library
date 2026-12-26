@@ -1,5 +1,6 @@
 import { PageFlip } from 'page-flip'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { BetaChip, Maker } from './About'
 import { BrandMark, Logo } from './BrandMark'
 import { BRAND } from './theme'
 import { FullNote } from './FullNote'
@@ -578,6 +579,7 @@ function PhoneViewer({ source, summary, startPage, loaded, sharedId, shares, bac
                 {back.label}
               </a>
             )}
+            <BetaChip />
             <Logo />
           </div>
           <div className="pv-scene">
@@ -600,6 +602,7 @@ function PhoneViewer({ source, summary, startPage, loaded, sharedId, shares, bac
             <button onClick={open} disabled={!geo}>
               앨범 펼치기
             </button>
+            <Maker brief />
           </div>
         </div>
       )}
