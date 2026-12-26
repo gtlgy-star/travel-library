@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } f
 import { Icon } from './Icons'
 import type { Source } from './sources'
 import { useModal } from './useModal'
-import { openVideoWindow, seen, VIDEO_DIR, videoHash, type AlbumVideo } from './video'
+import { seen, VIDEO_DIR, videoHash, type AlbumVideo } from './video'
 import './video.css'
 
 type Full = HTMLVideoElement & { webkitEnterFullscreen?: () => void }
@@ -21,7 +21,7 @@ interface Props {
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 
 /**
- * 영상 보기: 앨범 위에 뜨는 화면. 닫으면 보던 쪽으로 돌아간다.
+ * 영상 보기: 따로 뜬 창(alone)의 화면. 새 창이 막힌 브라우저에서는 앨범 위에 뜨고, 닫으면 보던 쪽으로 돌아간다.
  * 가로 영상은 브라우저의 조작 막대를, 쇼츠는 세로 화면에 맞춘 단추를 쓴다(누르면 멈추고, 재생하면 단추가 사라진다).
  */
 export function VideoPlayer({ source, title, video, n, onClose, alone = false }: Props) {
@@ -75,12 +75,6 @@ export function VideoPlayer({ source, title, video, n, onClose, alone = false }:
     const t = setTimeout(() => setBar(false), 3000)
     return () => clearTimeout(t)
   }, [playing, touched])
-
-  const [blocked, setBlocked] = useState(false)
-  const popOut = () => {
-    if (openVideoWindow(video.id, video.list, n, el.current?.currentTime || seen.get(file) || 0)) onClose()
-    else setBlocked(true)
-  }
 
   const flip = () => {
     const v = el.current
@@ -143,7 +137,7 @@ export function VideoPlayer({ source, title, video, n, onClose, alone = false }:
             </button>
           )}
           {!alone && (
-            <button className={video.list.length > 1 ? 'slim' : undefined} onClick={popOut} aria-label="새 창으로" title="새 창으로">
+            <button className={video.list.length > 1 ? 'slim' : undefined} onClick={() => video.pick(n)} aria-label="새 창으로" title="새 창으로">
               <Icon name="window" />
               <span>새 창으로</span>
             </button>
@@ -203,9 +197,9 @@ export function VideoPlayer({ source, title, video, n, onClose, alone = false }:
           )
         )}
       </div>
-      {blocked && (
+      {!alone && video.blocked && (
         <p className="vid-note" role="alert">
-          새 창이 막혔습니다. 브라우저에서 이 사이트의 팝업을 허용해 주세요.
+          새 창이 막혀 여기서 보여 드려요. 브라우저에서 이 사이트의 팝업을 허용하면 새 창으로 열립니다.
         </p>
       )}
       {tall ? (

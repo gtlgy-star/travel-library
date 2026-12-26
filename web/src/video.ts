@@ -83,21 +83,41 @@ export const seen = new Map<string, number>()
 /** 따로 뜬 창의 주소: 앨범 / 초 / 몇 번째 영상 */
 export const videoHash = (id: string, n: number, sec: number) => `#/video/${encodeURIComponent(id)}/${Math.floor(sec)}/${n}`
 
-let away: { win: Window; id: string } | null = null
+let away: { win: Window; id: string; list: VideoInfo[] } | null = null
 const watchers = new Set<() => void>()
 const tell = () => watchers.forEach((f) => f())
 
+/** 따로 뜬 창에서 보던 곳을 받아 둔다: 창을 닫고 앨범에서 다시 열어도 이어진다. 돌려주는 값은 그 창에서 보는 영상 */
+function follow({ win, list }: { win: Window; list: VideoInfo[] }): number | null {
+  try {
+    const at = /^#\/video\/[^/]+\/(\d+)\/(\d+)/.exec(win.location.hash)
+    const info = at && list[Number(at[2])]
+    if (!info) return null
+    seen.set(info.file, Number(at[1]))
+    return Number(at[2])
+  } catch {
+    return null // 그 창이 다른 사이트로 옮겨 간 경우
+  }
+}
+
 /**
- * 영상을 따로 뜨는 창(휴대폰은 새 탭)으로 연다. 창이 막혔으면 false.
+ * 영상을 따로 뜨는 창(휴대폰은 새 탭)으로 연다. 보던 앨범은 그대로 남는다. 창이 막혔으면 false.
  * 같은 서재에서 연 창에는 로그인 상태(sessionStorage)가 함께 넘어가므로 다시 로그인하지 않는다.
+ * 영상 창은 하나만 둔다: 같은 영상이 이미 떠 있으면 앞으로 꺼내고(휴대폰은 탭을 앞으로 꺼낼 수 없어 새로 연다), 다른 영상이면 바꿔 연다.
  */
-export function openVideoWindow(id: string, list: VideoInfo[], n: number, sec: number): boolean {
+export function openVideoWindow(id: string, list: VideoInfo[], n: number): boolean {
+  const old = away && !away.win.closed ? away : null
+  if (old && follow(old) === n && old.id === id && !window.matchMedia('(pointer: coarse)').matches) {
+    old.win.focus()
+    return true
+  }
   const tall = list[n].tall
   const h = Math.round(tall ? Math.min(960, screen.availHeight * 0.82) : (Math.min(1120, screen.availWidth * 0.6) * 9) / 16)
   const w = Math.round(tall ? (h * 9) / 16 : (h * 16) / 9)
-  const win = window.open(videoHash(id, n, sec), 'memoridam-video', `popup,width=${w},height=${h}`)
+  const win = window.open(videoHash(id, n, seen.get(list[n].file) ?? 0), '_blank', `popup,width=${w},height=${h}`)
   if (!win) return false
-  const mine = { win, id }
+  old?.win.close()
+  const mine = { win, id, list }
   away = mine
   tell()
   const t = setInterval(() => {
@@ -107,14 +127,7 @@ export function openVideoWindow(id: string, list: VideoInfo[], n: number, sec: n
       away = null
       return tell()
     }
-    try {
-      // 새 창에서 보던 곳을 받아 두어, 창을 닫고 앨범에서 다시 열어도 이어진다
-      const at = /^#\/video\/[^/]+\/(\d+)\/(\d+)/.exec(win.location.hash)
-      const info = at && list[Number(at[2])]
-      if (info) seen.set(info.file, Number(at[1]))
-    } catch {
-      /* 그 창이 다른 사이트로 옮겨 간 경우 */
-    }
+    follow(mine)
   }, 700)
   return true
 }
@@ -135,6 +148,7 @@ const NONE: VideoInfo[] = []
 export function useVideo(source: Source, id: string, list: VideoInfo[] = NONE, first: number | null = null) {
   const [at, setAt] = useState(first) // 보는 중인 영상 (없으면 null)
   const [choosing, setChoosing] = useState(false)
+  const [blocked, setBlocked] = useState(false) // 브라우저가 새 창을 막음
   const [last, setLast] = useState(first) // 목록에서 '보던 영상' 표시
   const [urls, setUrls] = useState<Record<string, string>>({}) // 빈 글자: 바로 재생할 수 없어 전체를 받아야 함
   const [posters, setPosters] = useState<Record<string, string>>({})
@@ -155,11 +169,20 @@ export function useVideo(source: Source, id: string, list: VideoInfo[] = NONE, f
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [source, key])
 
-  const pick = useCallback((n: number) => {
-    setChoosing(false)
-    setLast(n)
-    setAt(n)
-  }, [])
+  const inside = first !== null // 따로 뜬 창 안
+  /** 영상을 고르면: 앨범에서는 새 창으로 열고 앨범은 그대로 둔다. 새 창이 막혔을 때만 앨범 위에서 보여 준다 */
+  const pick = useCallback(
+    (n: number) => {
+      setChoosing(false)
+      setLast(n)
+      if (inside) return setAt(n)
+      const opened = openVideoWindow(id, list, n)
+      setBlocked(!opened)
+      setAt(opened ? null : n)
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [inside, id, key],
+  )
   const choose = useCallback(() => {
     setAt(null)
     setChoosing(true)
@@ -168,25 +191,16 @@ export function useVideo(source: Source, id: string, list: VideoInfo[] = NONE, f
     setAt(null)
     setChoosing(false)
   }, [])
-  /** 앨범의 단추: 한 편이면 바로 재생, 두 편 이상이면 고르기. 새 창에 이미 떠 있으면 그 창을 앞으로 (휴대폰은 탭을 앞으로 꺼낼 수 없어 닫고 여기서 이어 본다) */
+  /** 앨범의 단추: 한 편이면 바로 열고, 두 편 이상이면 고르기 */
   const count = list.length
-  const show = useCallback(() => {
-    if (away && !away.win.closed) {
-      if (away.id === id && !window.matchMedia('(pointer: coarse)').matches) return away.win.focus()
-      away.win.close()
-      away = null
-      tell()
-    }
-    if (count > 1) choose()
-    else pick(0)
-  }, [id, count, choose, pick])
+  const show = useCallback(() => (count > 1 ? choose() : pick(0)), [count, choose, pick])
 
   return useMemo(
     () =>
       list.length
-        ? { id, list, urls, posters, at, last, choosing, label: clipLabel(list)!, open: at !== null, show, pick, choose, close }
+        ? { id, list, urls, posters, at, last, choosing, label: clipLabel(list)!, open: at !== null, blocked, show, pick, choose, close }
         : null,
-    [id, list, urls, posters, at, last, choosing, show, pick, choose, close],
+    [id, list, urls, posters, at, last, choosing, blocked, show, pick, choose, close],
   )
 }
 export type AlbumVideo = NonNullable<ReturnType<typeof useVideo>>
