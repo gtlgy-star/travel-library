@@ -1,21 +1,19 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { AlbumWithVideo } from './AlbumWithVideo'
 import { BundleView } from './BundleView'
-import { ClipList } from './ClipList'
 import { forgetRemovals, useRemovals } from './removals'
 import { forgetFavorites, useFavorites } from './favorites'
 import { Brand, Library, ThemeButton } from './Library'
 import { LockedView } from './LockedView'
 import { Notice } from './Notice'
-import { AlbumViewer, type ViewerProps } from './PhoneViewer'
 import { useShares } from './Share'
 import { SharedView } from './SharedView'
 import { makeFakeDrive } from './devFakeDrive'
 import { DriveSource, makeSource } from './sources'
 import { BRAND, Mem } from './theme'
-import type { AlbumSummary, LibraryIndex } from './types'
-import { loadVideos, useVideo, type Videos } from './video'
-import { VideoPage } from './VideoPage'
-import { VideoPlayer } from './VideoPlayer'
+import type { LibraryIndex } from './types'
+import { loadVideos, ownVideo, type Videos } from './video'
+import { VideoPage, VideoWait } from './VideoPage'
 
 function useHash() {
   const [hash, setHash] = useState(location.hash)
@@ -38,9 +36,18 @@ function openOld(hash: string) {
 
 export default function App() {
   const hash = useHash()
-  // 비밀번호가 있는 공유 링크(#/p/<글자>[/a/<앨범>][/<쪽>]): 한 권이거나 묶음
-  const p = hash.match(/^#\/p\/([\w-]+)(?:\/a\/([^/?]+))?(?:\/(\d+))?/)
-  if (p) return <LockedView key={p[1]} token={p[1]} albumId={p[2] ? decodeURIComponent(p[2]) : null} startPage={p[3] ? Number(p[3]) : 0} />
+  // 비밀번호가 있는 공유 링크(#/p/<글자>[/a/<앨범>][/<쪽>]): 한 권이거나 묶음. 영상 새 창은 뒤에 /v/<초>/<몇 번째>
+  const p = hash.match(/^#\/p\/([\w-]+)(?:\/a\/([^/?]+))?(?:\/v\/(\d+)\/(\d+)|\/(\d+))?/)
+  if (p)
+    return (
+      <LockedView
+        key={p[1]}
+        token={p[1]}
+        albumId={p[2] ? decodeURIComponent(p[2]) : null}
+        startPage={Number(p[5] ?? 0)}
+        watch={p[3] ? { start: Number(p[3]), n: Number(p[4]) } : undefined}
+      />
+    )
   // 비밀번호가 없던 때의 공유 링크(#/s/<폴더ID>, #/b/<파일ID>)는 열지 않는다
   if (/^#\/[sb]\//.test(hash)) {
     const old = import.meta.env.DEV && new URLSearchParams(location.search).has('local') ? openOld(hash) : null
@@ -57,20 +64,6 @@ export default function App() {
     )
   }
   return <OwnerApp hash={hash} />
-}
-
-/** 내 서재의 앨범: 영상이 있으면 앨범 위에 띄워 보여 준다 */
-function OwnerAlbum({ videos, ...props }: ViewerProps & { summary: AlbumSummary; videos: Videos }) {
-  const video = useVideo(props.source, props.summary.id, videos[props.summary.id])
-  return (
-    <>
-      <AlbumViewer {...props} video={video} />
-      {video && video.at !== null && (
-        <VideoPlayer key={video.at} source={props.source} title={props.summary.title} video={video} n={video.at} onClose={video.close} />
-      )}
-      {video?.choosing && <ClipList video={video} onClose={video.close} />}
-    </>
-  )
 }
 
 const NONE: Videos = {}
@@ -92,7 +85,7 @@ function OwnerApp({ hash }: { hash: string }) {
   const removals = useRemovals(fake ?? (signedIn ? drive : null), full)
   // 지우기로 한 앨범은 정리되기 전에도 서재에서 보이지 않는다
   const index = useMemo(() => full && { ...full, albums: full.albums.filter((a) => !removals?.ids.has(a.id)) }, [full, removals?.ids])
-  const shares = useShares(fake ?? (signedIn ? drive : null), index?.albums)
+  const shares = useShares(fake ?? (signedIn ? drive : null), index?.albums, videos)
 
   const favorites = useFavorites(fake ?? (signedIn ? drive : null))
 
@@ -163,23 +156,31 @@ function OwnerApp({ hash }: { hash: string }) {
   const v = hash.match(/^#\/video\/([^/?]+)(?:\/(\d+))?(?:\/(\d+))?/)
   if (v) {
     const summary = index?.albums.find((a) => a.id === decodeURIComponent(v[1]))
-    if (summary && films) return <VideoPage key={summary.id} source={source} summary={summary} list={films[summary.id]} n={Number(v[3] ?? 0)} start={Number(v[2] ?? 0)} />
-    if (summary || (!index && !error))
+    if (summary && films)
       return (
-        <div className="vid">
-          <div className="vid-say" role="status">
-            <p>영상을 불러오는 중…</p>
-          </div>
-        </div>
+        <VideoPage
+          key={summary.id}
+          source={source}
+          title={summary.title}
+          base={ownVideo(summary.id)}
+          album={`#/album/${encodeURIComponent(summary.id)}`}
+          list={films[summary.id]}
+          n={Number(v[3] ?? 0)}
+          start={Number(v[2] ?? 0)}
+        />
       )
+    if (summary || (!index && !error))
+      return <VideoWait />
   }
   const m = hash.match(/^#\/album\/([^/?]+)(?:\/(\d+))?/)
   if (m && index) {
     const summary = index.albums.find((a) => a.id === decodeURIComponent(m[1]))
     if (summary)
       return (
-        <OwnerAlbum
-          videos={videos}
+        <AlbumWithVideo
+          films={source}
+          base={ownVideo(summary.id)}
+          list={videos[summary.id]}
           key={summary.id}
           source={source}
           summary={summary}

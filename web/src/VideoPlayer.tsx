@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } f
 import { Icon } from './Icons'
 import type { Source } from './sources'
 import { useModal } from './useModal'
-import { seen, VIDEO_DIR, videoHash, type AlbumVideo } from './video'
+import { seen, videoHash, type AlbumVideo } from './video'
 import './video.css'
 
 type Full = HTMLVideoElement & { webkitEnterFullscreen?: () => void }
@@ -48,7 +48,7 @@ export function VideoPlayer({ source, title, video, n, onClose, alone = false }:
     const stop = new AbortController()
     let made = ''
     source
-      .wholeVideo(`${VIDEO_DIR}/${file}`, size, setGot, stop.signal)
+      .wholeVideo(file, size, setGot, stop.signal)
       .then((u) => {
         made = u
         if (stop.signal.aborted) URL.revokeObjectURL(u)
@@ -165,11 +165,11 @@ export function VideoPlayer({ source, title, video, n, onClose, alone = false }:
             const before = seen.get(file) ?? 0
             seen.set(file, now)
             // 따로 뜬 창은 보던 곳을 주소에 적어 둔다: 앨범 쪽에서 읽고, 새로고침해도 이어진다
-            if (alone && Math.floor(now / 2) !== Math.floor(before / 2)) history.replaceState(history.state, '', videoHash(video.id, n, now))
+            if (alone && Math.floor(now / 2) !== Math.floor(before / 2)) history.replaceState(history.state, '', videoHash(video.base, n, now))
           }}
           onEnded={() => {
             seen.delete(file)
-            if (alone) history.replaceState(history.state, '', videoHash(video.id, n, 0))
+            if (alone) history.replaceState(history.state, '', videoHash(video.base, n, 0))
             setPlaying(false)
           }}
           onWaiting={() => setWait(true)}

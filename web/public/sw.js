@@ -1,7 +1,7 @@
 /**
  * 영상만 맡는 서비스 워커. 다른 요청에는 손대지 않는다 (저장도 하지 않는다).
  * <video> 는 로그인 정보를 붙여 요청할 수 없어서, video/<Drive 파일 ID>?size=<크기> 요청을 받아
- * 화면에서 토큰을 얻어 붙이고 필요한 구간만 Drive 에서 받아 흘려보낸다.
+ * 화면에서 토큰을(공유받은 사람은 공개 API 키를) 얻어 붙이고 필요한 구간만 Drive 에서 받아 흘려보낸다.
  * 토큰은 주소에도, 저장소에도, 이 파일의 변수에도 남기지 않는다.
  */
 self.addEventListener('install', () => self.skipWaiting())
@@ -40,8 +40,10 @@ async function play(e) {
   const to = Math.min(m && m[2] ? Number(m[2]) : size - 1, size - 1)
   if (from > to) return new Response('', { status: 416, headers: { 'Content-Range': `bytes */${size}` } })
 
-  const r = await fetch(`https://www.googleapis.com/drive/v3/files/${id}?alt=media`, {
-    headers: { Authorization: `Bearer ${await askToken(client)}`, Range: `bytes=${from}-${to}` },
+  const pass = await askToken(client)
+  const key = pass.startsWith('key:') && pass.slice(4)
+  const r = await fetch(`https://www.googleapis.com/drive/v3/files/${id}?alt=media${key ? `&key=${encodeURIComponent(key)}` : ''}`, {
+    headers: { ...(key ? {} : { Authorization: `Bearer ${pass}` }), Range: `bytes=${from}-${to}` },
     signal: e.request.signal,
     cache: 'no-store',
   })

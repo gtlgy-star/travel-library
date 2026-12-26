@@ -3,7 +3,7 @@ import { BrandMark } from './BrandMark'
 import { ThemeButton } from './Library'
 import { Failed, Notice } from './Notice'
 import type { BundleAlbum, BundleDoc } from './Share'
-import { SharedView } from './SharedView'
+import { SharedView, type Watch } from './SharedView'
 import { Book, period } from './Shelf'
 import { fetchBundle, makeSharedSource, type Source } from './sources'
 import { Mem } from './theme'
@@ -17,11 +17,13 @@ export function BundleView({
   id,
   albumId,
   startPage,
+  watch,
   locked,
 }: {
   id: string
   albumId: string | null
   startPage: number
+  watch?: Watch
   /** 비밀번호 링크로 열었을 때의 주소 앞부분. 주소에 폴더 ID 가 그대로 보이지 않게 끝 8글자만 쓴다 */
   locked?: string
 }) {
@@ -50,7 +52,7 @@ export function BundleView({
   if (albumId) {
     const album = doc.albums.find((a) => keyOf(a.folderId) === albumId)
     if (!album) return <Failed error="공유가 끝났거나 없는 앨범입니다" />
-    return <SharedView key={albumId} id={album.folderId} startPage={startPage} link={`${base}/a/${encodeURIComponent(albumId)}`} back={back} />
+    return <SharedView key={albumId} id={album.folderId} film={album.film} startPage={startPage} watch={watch} link={`${base}/a/${encodeURIComponent(albumId)}`} back={back} />
   }
   return (
     <Mem>

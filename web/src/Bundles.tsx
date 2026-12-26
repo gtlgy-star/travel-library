@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Dialog } from './Dialog'
 import { isPin } from './lock'
-import { PinDialog, PinInput } from './Pin'
+import { FilmChoice, PinDialog, PinInput } from './Pin'
 import { autoBundleName, ShareDialog, type BundleRec, type Shares } from './Share'
 import type { AlbumSummary } from './types'
 
@@ -34,7 +34,7 @@ export function BundleShelf({
             <div className="bundle-text">
               <strong>{b.name}</strong>
               <span className="dim">
-                {b.folders.length}권 · {titles(b) || '앨범 정보를 찾는 중'}
+                {b.folders.length}권{b.films?.length ? ' + 영상' : ''} · {titles(b) || '앨범 정보를 찾는 중'}
               </span>
             </div>
             <div className="bundle-actions">
@@ -81,7 +81,7 @@ export function BundleShelf({
           change={dlg.b.on}
           action={dlg.b.on ? '저장' : '공유하기'}
           onSubmit={async (pin) => {
-            await shares.setPin('b', dlg.b.id, pin)
+            await shares.setPin(dlg.b.id, pin)
             if (!dlg.b.on) await shares.setBundleOn(dlg.b.id, true)
             setDlg({ b: dlg.b, step: 'link' })
           }}
@@ -93,7 +93,7 @@ export function BundleShelf({
           message={`${dlg.b.name} 함께 보기`}
           lock={dlgLock}
           onPin={() => setDlg({ b: dlg.b, step: 'pin' })}
-          note={`앨범 ${dlg.b.folders.length}권을 한꺼번에 볼 수 있는 링크입니다. 받은 사람은 로그인 없이 넘겨 보고, PDF 저장·인쇄도 할 수 있습니다.`}
+          note={`앨범 ${dlg.b.folders.length}권을 한꺼번에 볼 수 있는 링크입니다. 받은 사람은 로그인 없이 넘겨 보고, ${dlg.b.films?.length ? '영상 보기와 ' : ''}PDF 저장·인쇄도 할 수 있습니다.`}
           foot="묶음을 고쳐도 같은 링크입니다. 끄면 바로 막히고, 다시 켜면 같은 링크가 열립니다."
           onClose={() => setDlg(null)}
         />
@@ -121,6 +121,8 @@ export function PickBar({
   const [nameTouched, setNameTouched] = useState(() => !!editing && editing.name !== autoBundleName(picked)) // 자동 이름이던 묶음은 권수를 바꾸면 이름도 따라 바뀐다
   const oldPin = shares.lockOf(editing?.id)?.pin
   const [pin, setPin] = useState(oldPin ?? '')
+  const [movie, setMovie] = useState(!!editing?.films?.length)
+  const withFilms = picked.filter((a) => shares.filmOf(a))
   const [made, setMade] = useState<string | null>(null) // 링크를 보여 줄 묶음
   const madeLock = shares.lockOf(made ?? undefined)
 
@@ -129,7 +131,7 @@ export function PickBar({
 
   const save = async () => {
     try {
-      const id = await shares.saveBundle(editing?.id ?? null, shownName.trim() || autoBundleName(picked), picked, pin)
+      const id = await shares.saveBundle(editing?.id ?? null, shownName.trim() || autoBundleName(picked), picked, pin, movie)
       setNaming(false)
       if (editing && (pin === oldPin || !editing.on)) onDone()
       else setMade(id) // 새로 만들었거나 비밀번호를 바꿔 링크가 달라졌다
@@ -194,6 +196,12 @@ export function PickBar({
               ? '바꾸면 새 링크가 만들어집니다. 이미 보낸 링크는 예전 비밀번호로 계속 열립니다.'
               : '링크를 열 때 물어볼 숫자입니다. 받는 분에게 따로 알려 주세요.'}
           </p>
+          {withFilms.length > 0 && (
+            <>
+              <FilmChoice film="영상" on={movie} onChange={setMovie} />
+              <p className="out-note dim">영상이 있는 앨범: {withFilms.map((a) => a.title).join(', ')}</p>
+            </>
+          )}
           <ul className="pick-list">
             {[...picked]
               .sort((a, b) => a.start.localeCompare(b.start))
@@ -210,7 +218,7 @@ export function PickBar({
         <ShareDialog
           message={`${shownName} 함께 보기`}
           lock={madeLock}
-          note={`앨범 ${picked.length}권을 한꺼번에 볼 수 있는 링크입니다. 받은 사람은 로그인 없이 넘겨 보고, PDF 저장·인쇄도 할 수 있습니다.`}
+          note={`앨범 ${picked.length}권을 한꺼번에 볼 수 있는 링크입니다. 받은 사람은 로그인 없이 넘겨 보고, ${movie && withFilms.length ? '영상 보기와 ' : ''}PDF 저장·인쇄도 할 수 있습니다.`}
           foot="묶음을 고쳐도 같은 링크입니다. 메뉴의 ‘공유 묶음 관리’에서 끄면 바로 막힙니다."
           onClose={() => {
             setMade(null)

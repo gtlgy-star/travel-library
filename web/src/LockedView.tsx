@@ -5,12 +5,13 @@ import { Failed, Notice } from './Notice'
 import { PinInput } from './Pin'
 import { SharedView } from './SharedView'
 import { BRAND } from './theme'
+import type { Watch } from './SharedView'
 
 type Opened = { kind: LockKind; id: string }
 const KEY = 'memorium.open.'
 
 /** 비밀번호가 있는 공유 링크(#/p/<글자>): 맞게 넣으면 앨범이나 묶음을 연다. 그 창을 닫을 때까지는 다시 묻지 않는다. */
-export function LockedView({ token, albumId, startPage }: { token: string; albumId: string | null; startPage: number }) {
+export function LockedView({ token, albumId, startPage, watch }: { token: string; albumId: string | null; startPage: number; watch?: Watch }) {
   const [opened, setOpened] = useState<Opened | null>(() => {
     try {
       return JSON.parse(sessionStorage.getItem(KEY + token) ?? 'null')
@@ -26,11 +27,13 @@ export function LockedView({ token, albumId, startPage }: { token: string; album
   }, [opened])
 
   const link = `#/p/${token}`
+  // 한 권 공유에 영상을 함께 넣었으면 '<앨범 폴더>~<영상 폴더>'
+  const [folder, film] = opened?.id.split('~') ?? []
   if (opened)
     return opened.kind === 'b' ? (
-      <BundleView id={opened.id} albumId={albumId} startPage={startPage} locked={link} />
+      <BundleView id={opened.id} albumId={albumId} startPage={startPage} watch={watch} locked={link} />
     ) : (
-      <SharedView id={opened.id} startPage={startPage} link={link} />
+      <SharedView id={folder} film={film} startPage={startPage} watch={watch} link={link} />
     )
   if (!isToken(token)) return <Failed error="공유 주소가 잘못되었습니다" />
 

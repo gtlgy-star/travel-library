@@ -494,6 +494,13 @@ export class PublicSource extends DriveBase {
   protected async root() {
     return this.folder
   }
+
+  /** 공유받은 영상도 구간만 받아 바로 재생: 서비스 워커가 로그인 토큰 대신 공개 API 키를 붙인다 */
+  async video(path: string, size: number) {
+    const f = await this.resolve(path)
+    const ok = await videoWorker(async () => `key:${this.key}`)
+    return ok ? `${import.meta.env.BASE_URL}video/${f.id}?size=${size}` : null
+  }
 }
 
 /** 공유 링크(#/s/<폴더ID>)용 Source. 개발용 로컬 모드에서는 #/s/<앨범 폴더 경로> 로 같은 화면을 본다. */

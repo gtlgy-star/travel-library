@@ -197,6 +197,14 @@ button { font: inherit; }
 .share-msg { display: grid; gap: 4px; margin-top: 12px; background: var(--field); border: 1px solid var(--line); border-radius: 4px; padding: 12px 14px; font-size: 15px; }
 .share-pin { display: flex; align-items: center; gap: 12px; margin-top: 12px; font-size: 15px; color: var(--muted); }
 .share-pin strong { font-size: 22px; letter-spacing: .18em; color: var(--ink); font-variant-numeric: tabular-nums; }
+.share-pin.what strong { font-size: 17px; letter-spacing: 0; }
+.film-pick { margin: 0; padding: 0; border: 0; }
+.film-pick legend { padding: 0; margin-bottom: 8px; font-size: 15px; color: var(--muted); }
+.film-pick label { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 16px; border: 1px solid var(--line); border-radius: 6px; font-size: 17px; cursor: pointer; }
+.film-pick label + label { margin-top: 8px; }
+.film-pick label:has(:checked) { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.film-pick label:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.film-pick input { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
 .share-msg span { color: var(--muted); word-break: break-all; font-size: 14px; }
 @media (max-width: 700px) {
   .out-backdrop { place-items: end stretch; padding: 0; }
