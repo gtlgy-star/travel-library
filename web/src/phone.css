@@ -49,6 +49,7 @@
 .pv-nav > div { padding: 0 16px; text-align: center; }
 .pv-nav b { font-weight: 500; font-variant-numeric: tabular-nums; }
 .pv-foot { display: grid; grid-template-columns: repeat(3, 1fr); margin: 8px 14px 0; border-top: 1px solid var(--line); padding: 6px 0 calc(10px + env(safe-area-inset-bottom)); }
+.pv-foot.four { grid-template-columns: repeat(4, 1fr); }
 .pv-foot button { min-height: 54px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; font-size: 14px; }
 
 .pv-sheet { position: absolute; inset: 0; z-index: 20; display: grid; align-items: end; background: rgba(10, 7, 5, .6); }
@@ -105,7 +106,7 @@
 .pv.wide .pv-nav > button { height: 46px; }
 .pv.wide .pv-nav > div { display: flex; align-items: center; gap: 14px; }
 .pv.wide .pv-nav b { white-space: nowrap; }
-.pv.wide .pv-foot { margin: 0; border: 0; padding: 0 calc(8px + env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) 8px; grid-template-columns: repeat(2, auto); }
+.pv.wide .pv-foot { margin: 0; border: 0; padding: 0 calc(8px + env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) 8px; grid-template-columns: none; grid-auto-flow: column; }
 .pv.wide .pv-foot button { flex-direction: row; min-height: 46px; padding: 0 10px; }
 .pv.wide .pv-foot button:first-child { display: none; } /* 가로에서는 늘 두 쪽 */
 

@@ -1,0 +1,25 @@
+/* 영상 보기: 앨범 위에 뜨는 검은 화면 */
+.vid { position: fixed; inset: 0; z-index: 60; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; background: #0b0807; color: #efe5d6; outline: 0; font-size: 15px; word-break: keep-all; -webkit-tap-highlight-color: transparent; }
+.vid button { font: inherit; color: inherit; background: none; border: 0; min-height: 48px; padding: 0 14px; display: flex; align-items: center; justify-content: center; gap: 7px; cursor: pointer; white-space: nowrap; }
+.vid .icon { width: 21px; height: 21px; }
+.vid :focus-visible { outline: 2px solid #f5cd7a; outline-offset: -2px; }
+.vid header { z-index: 2; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; padding: calc(4px + env(safe-area-inset-top)) 4px 4px; transition: opacity .35s; }
+.vid header button { justify-self: start; }
+.vid h2 { margin: 0; font-size: 17px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vid-stage { position: relative; min-height: 0; }
+.vid video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: transparent; outline: 0; }
+.vid-say { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 10px 18px; border-radius: 8px; background: rgba(11, 8, 7, .82); text-align: center; pointer-events: none; animation: vid-say .3s .5s both; }
+.vid-say[role='alert'] { pointer-events: auto; animation: none; width: min(320px, 86vw); }
+.vid-say p { margin: 0; font-variant-numeric: tabular-nums; }
+.vid-say button { width: 100%; margin-top: 6px; color: #f5cd7a; }
+@keyframes vid-say { from { opacity: 0; } }
+.vid .vid-large { margin: 0 auto calc(20px + env(safe-area-inset-bottom)); padding: 0 22px 0 18px; border-radius: 26px; box-shadow: inset 0 0 0 1px rgba(210, 180, 135, .55); }
+.vid .vid-large:disabled { opacity: .4; }
+/* 가로 화면·PC: 영상이 화면을 다 쓰고, 제목 줄은 위에 겹쳤다가 재생 중에는 사라진다 */
+@media (orientation: landscape) {
+  .vid { grid-template-rows: minmax(0, 1fr); }
+  .vid header { position: absolute; inset: 0 0 auto; padding-left: calc(4px + env(safe-area-inset-left)); background: linear-gradient(rgba(11, 8, 7, .8), transparent); }
+  .vid.quiet header { opacity: 0; pointer-events: none; }
+  .vid .vid-large { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .vid * { transition: none !important; animation: none !important; } }

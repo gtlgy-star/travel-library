@@ -25,7 +25,7 @@ export function useModal(onClose: () => void) {
         e.stopImmediatePropagation()
         close.current()
       } else if (e.key === 'Tab' && box.current) {
-        const all = [...box.current.querySelectorAll<HTMLElement>('button, a[href], input, select')].filter(
+        const all = [...box.current.querySelectorAll<HTMLElement>('button, a[href], input, select, video')].filter(
           (x) => !x.hasAttribute('disabled') && x.offsetParent !== null,
         )
         const at = all.indexOf(document.activeElement as HTMLElement)

@@ -9,6 +9,7 @@ import { ShareAlert, ShareSwitch, type BundleRec, type Shares } from './Share'
 import { Book, period } from './Shelf'
 import type { Source } from './sources'
 import { BRAND, useTheme } from './theme'
+import type { Videos } from './video'
 import type { AlbumSummary, LibraryIndex } from './types'
 
 /** 위쪽 이름 카드: 누르면 서재 첫 화면으로 */
@@ -49,6 +50,7 @@ export function Library({
   favorites,
   removals,
   index,
+  videos,
   error,
   onReload,
   onSignOut,
@@ -58,6 +60,7 @@ export function Library({
   favorites: Favorites
   removals: Removals | null
   index: LibraryIndex | null
+  videos: Videos
   error: string | null
   onReload: () => void
   onSignOut?: () => void
@@ -288,6 +291,7 @@ export function Library({
                 album={a}
                 shares={shares}
                 favorites={favorites}
+                film={a.id in videos}
                 picked={pick?.sel.has(a.id)}
                 onPick={pick ? () => togglePick(a.id) : del ? () => setDel(a) : undefined}
               />
@@ -343,6 +347,7 @@ function Cell({
   favorites,
   picked,
   onPick,
+  film,
 }: {
   source: Source
   album: AlbumSummary
@@ -350,6 +355,8 @@ function Cell({
   favorites: Favorites
   picked?: boolean
   onPick?: () => void
+  /** 영상이 딸린 앨범: 작은 표시만 */
+  film?: boolean
 }) {
   const fav = favorites.has(album.id)
   return (
@@ -370,7 +377,15 @@ function Cell({
             <Icon name="star" />
           </button>
         )}
-        <p>{period(album)}</p>
+        <p>
+          {period(album)}
+          {film && (
+            <span className="film">
+              <Icon name="film" />
+              영상
+            </span>
+          )}
+        </p>
       </div>
     </div>
   )

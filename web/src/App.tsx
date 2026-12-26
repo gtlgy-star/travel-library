@@ -5,13 +5,15 @@ import { forgetFavorites, useFavorites } from './favorites'
 import { Brand, Library, ThemeButton } from './Library'
 import { LockedView } from './LockedView'
 import { Notice } from './Notice'
-import { AlbumViewer } from './PhoneViewer'
+import { AlbumViewer, type ViewerProps } from './PhoneViewer'
 import { useShares } from './Share'
 import { SharedView } from './SharedView'
 import { makeFakeDrive } from './devFakeDrive'
 import { DriveSource, makeSource } from './sources'
 import { BRAND, Mem } from './theme'
-import type { LibraryIndex } from './types'
+import type { AlbumSummary, LibraryIndex } from './types'
+import { loadVideos, useVideo, type Videos } from './video'
+import { VideoPlayer } from './VideoPlayer'
 
 function useHash() {
   const [hash, setHash] = useState(location.hash)
@@ -55,6 +57,17 @@ export default function App() {
   return <OwnerApp hash={hash} />
 }
 
+/** 내 서재의 앨범: 영상이 있으면 앨범 위에 띄워 보여 준다 */
+function OwnerAlbum({ videos, ...props }: ViewerProps & { summary: AlbumSummary; videos: Videos }) {
+  const video = useVideo(props.source, videos[props.summary.id])
+  return (
+    <>
+      <AlbumViewer {...props} video={video} />
+      {video?.open && <VideoPlayer source={props.source} title={props.summary.title} video={video} onClose={() => video.setOpen(false)} />}
+    </>
+  )
+}
+
 const SHELF = { href: '#/', label: '서재' }
 
 function OwnerApp({ hash }: { hash: string }) {
@@ -62,6 +75,7 @@ function OwnerApp({ hash }: { hash: string }) {
   const drive = source instanceof DriveSource ? source : null
   const [signedIn, setSignedIn] = useState(drive ? drive.signedIn : true)
   const [full, setIndex] = useState<LibraryIndex | null>(null)
+  const [videos, setVideos] = useState<Videos>({})
   const [error, setError] = useState<string | null>(null)
   // 개발용: ?local&fakeshare 이면 메모리 안의 가짜 Drive 로 공유 화면을 시험한다 (배포판에서는 빠짐)
   const fake = useMemo(
@@ -85,6 +99,7 @@ function OwnerApp({ hash }: { hash: string }) {
       setError(null)
       const list = await source.json<LibraryIndex>('albums.json')
       if (!drive || drive.signedIn) setIndex(list) // 받는 사이 로그아웃했으면 버린다
+      loadVideos(source).then(setVideos)
     } catch (e) {
       console.warn(e)
       setError('서재를 불러오지 못했습니다. 인터넷 연결을 확인하고 다시 시도해 주세요.')
@@ -143,7 +158,8 @@ function OwnerApp({ hash }: { hash: string }) {
     const summary = index.albums.find((a) => a.id === decodeURIComponent(m[1]))
     if (summary)
       return (
-        <AlbumViewer
+        <OwnerAlbum
+          videos={videos}
           key={summary.id}
           source={source}
           summary={summary}
@@ -161,6 +177,7 @@ function OwnerApp({ hash }: { hash: string }) {
       favorites={favorites}
       removals={removals}
       index={index}
+      videos={videos}
       error={error}
       onReload={load}
       onSignOut={
@@ -170,6 +187,7 @@ function OwnerApp({ hash }: { hash: string }) {
               forgetFavorites()
               forgetRemovals()
               setIndex(null)
+              setVideos({})
               setError(null)
               setSignedIn(false)
             }

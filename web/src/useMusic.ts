@@ -17,13 +17,15 @@ const curve = Float32Array.from({ length: 64 }, (_, i) => LOUD * (i / 63) ** 2)
  * 받는 순서: 표지와 처음 몇 쪽 → 음악 → 나머지 쪽의 작은 이미지. 음악을 기다리느라 앨범이 늦어지지 않는다.
  * 브라우저는 누르기 전에는 소리를 막으므로, 공유받은 앨범은 처음 누를 때(보통 '앨범 펼치기') 시작한다.
  * 내 앨범은 서재에서 눌러 들어오므로 바로 시작해 보고, 막히면 다음에 누를 때 시작한다.
+ * quiet: 영상을 보는 동안은 멈추고, 끝나면 듣던 곳부터 다시 서서히.
  */
-export function useMusic(source: Source, base: string, album: Album | null, shared: boolean) {
+export function useMusic(source: Source, base: string, album: Album | null, shared: boolean, quiet = false) {
   const url = album ? trackOf(album) : null
   const [wish, setWish] = useState(() => localStorage.getItem(KEY) !== 'off')
   const rig = useRef<{ audio: HTMLAudioElement; ctx: AudioContext | null; gain: GainNode | null } | null>(null)
   const wishRef = useRef(wish)
   const started = useRef(false)
+  const quietRef = useRef(quiet)
   const turn = useRef(0) // 가장 최근의 재생 시도. 그 전 시도가 뒤늦게 풀리면 버린다
   const [note, setNote] = useState(false) // 이 앨범에서 처음 소리가 날 때 한 번 알리는 말
   const told = useRef(false)
@@ -95,7 +97,7 @@ export function useMusic(source: Source, base: string, album: Album | null, shar
       await audio.play()
       await woke
       if (mine !== turn.current || r !== rig.current) return
-      if (!wishRef.current || document.hidden) return audio.pause()
+      if (!wishRef.current || document.hidden || quietRef.current) return audio.pause()
       gain!.gain.setValueCurveAtTime(curve, ctx.currentTime, sec)
       if (!told.current) {
         told.current = true
@@ -106,7 +108,7 @@ export function useMusic(source: Source, base: string, album: Album | null, shar
     }
   }, [])
   const start = useCallback(() => {
-    if (started.current || !wishRef.current || !rig.current) return
+    if (started.current || !wishRef.current || !rig.current || quietRef.current) return
     started.current = true
     rise()
   }, [rise])
@@ -139,11 +141,20 @@ export function useMusic(source: Source, base: string, album: Album | null, shar
     if (!url) return
     const see = () => {
       if (document.hidden) rig.current?.audio.pause()
-      else if (started.current && wishRef.current) rise()
+      else if (started.current && wishRef.current && !quietRef.current) rise()
     }
     document.addEventListener('visibilitychange', see)
     return () => document.removeEventListener('visibilitychange', see)
   }, [url, rise])
+
+  useEffect(() => {
+    if (quietRef.current === quiet) return
+    quietRef.current = quiet
+    if (quiet) {
+      turn.current++
+      rig.current?.audio.pause()
+    } else if (started.current && wishRef.current) rise()
+  }, [quiet, rise])
 
   useEffect(() => {
     if (!note) return

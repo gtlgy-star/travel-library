@@ -1,3 +1,5 @@
+import { videoWorker } from './video'
+
 /**
  * 앨범 데이터 읽기.
  *  - DriveSource : Google Drive 의 'Travel Library' 폴더 (로그인한 본인만 접근). 배포용.
@@ -13,6 +15,9 @@ export interface Source {
   download(path: string): Promise<string>
   /** 파일 내용 (PDF 쪽 자르기용) */
   bytes(path: string): Promise<ArrayBuffer>
+  /** 바로 재생할 수 있는 영상 주소. 이 브라우저에서 안 되면 null (wholeVideo 로 전체를 받는다) */
+  video(path: string, size: number): Promise<string | null>
+  wholeVideo(path: string, size: number, got: (bytes: number) => void, stop: AbortSignal): Promise<string>
 }
 
 const memo = new Map<string, Promise<string>>()
@@ -55,6 +60,12 @@ export class LocalSource implements Source {
     const r = await fetch(this.url(path))
     if (!r.ok) throw new Error(`${path}: ${r.status}`)
     return r.arrayBuffer()
+  }
+  async video(path: string) {
+    return this.url(path)
+  }
+  async wholeVideo(path: string) {
+    return this.url(path)
   }
 }
 
@@ -186,6 +197,26 @@ abstract class DriveBase implements Source {
   async bytes(path: string) {
     return (await this.blob(path)).arrayBuffer()
   }
+
+  async video(_path: string, _size: number): Promise<string | null> {
+    return null
+  }
+
+  /** 영상 전체를 받는다 (크므로 저장해 두지는 않는다) */
+  async wholeVideo(path: string, _size: number, got: (bytes: number) => void, stop: AbortSignal) {
+    const f = await this.resolve(path)
+    const r = await this.api(`${API}/files/${f.id}?alt=media`, { signal: stop })
+    const parts: Uint8Array<ArrayBuffer>[] = []
+    let n = 0
+    const read = r.body!.getReader()
+    for (;;) {
+      const { done, value } = await read.read()
+      if (done) break
+      parts.push(value)
+      got((n += value.length))
+    }
+    return URL.createObjectURL(new Blob(parts, { type: 'video/mp4' }))
+  }
 }
 
 /** 본인 서재: 로그인한 Google 계정의 'Travel Library' 폴더. 앨범 공유를 켜고 끌 수도 있다. */
@@ -277,6 +308,16 @@ export class DriveSource extends DriveBase implements DriveFiles {
     }
     if (!r.ok) throw new Error(`Drive 오류 ${r.status}`)
     return r
+  }
+
+  /** 필요한 구간만 받아 바로 재생: 서비스 워커(public/sw.js)가 로그인 토큰을 붙인다 */
+  async video(path: string, size: number) {
+    const f = await this.resolve(path)
+    const ok = await videoWorker(async () => {
+      if (!this.signedIn) await this.signIn(false)
+      return this.token!
+    })
+    return ok ? `${import.meta.env.BASE_URL}video/${f.id}?size=${size}` : null
   }
 
   protected root(): Promise<string> {

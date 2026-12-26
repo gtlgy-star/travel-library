@@ -10,7 +10,7 @@ import { defineConfig, type Plugin } from 'vite'
  */
 function localLibrary(): Plugin {
   const root = path.resolve(process.env.LIBRARY_DIR || path.join(__dirname, '..', 'data', 'library'))
-  const types: Record<string, string> = { '.json': 'application/json', '.webp': 'image/webp', '.pdf': 'application/pdf' }
+  const types: Record<string, string> = { '.json': 'application/json', '.webp': 'image/webp', '.pdf': 'application/pdf', '.mp4': 'video/mp4', '.jpg': 'image/jpeg' }
   return {
     name: 'local-library',
     apply: 'serve',
@@ -20,7 +20,17 @@ function localLibrary(): Plugin {
         const file = path.resolve(root, '.' + rel)
         if (!file.startsWith(root) || !fs.existsSync(file) || !fs.statSync(file).isFile()) return next()
         res.setHeader('Content-Type', types[path.extname(file)] || 'application/octet-stream')
-        fs.createReadStream(file).pipe(res)
+        // 영상 건너뛰기: 필요한 구간만
+        const size = fs.statSync(file).size
+        const m = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range || '')
+        const start = m ? Number(m[1]) : 0
+        const end = m && m[2] ? Math.min(Number(m[2]), size - 1) : size - 1
+        res.setHeader('Accept-Ranges', 'bytes')
+        if (m && start <= end) {
+          res.statusCode = 206
+          res.setHeader('Content-Range', `bytes ${start}-${end}/${size}`)
+          fs.createReadStream(file, { start, end }).pipe(res)
+        } else fs.createReadStream(file).pipe(res)
       })
     },
   }

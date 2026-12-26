@@ -16,6 +16,7 @@ import { useFull } from './useFull'
 import { useModal } from './useModal'
 import { useMusic } from './useMusic'
 import { useOwnPinch, usePinch } from './usePinch'
+import type { AlbumVideo } from './video'
 import { Zoom } from './Zoom'
 import { photoView, type ZoomView } from './zoomItems'
 
@@ -31,6 +32,8 @@ export interface ViewerProps {
   shares?: Shares | null
   /** 돌아갈 곳. 공유받은 앨범 한 권이면 없다 */
   back?: { href: string; label: string }
+  /** 이 앨범에 딸린 영상 (있을 때만 단추가 보인다) */
+  video?: AlbumVideo | null
 }
 
 const TWO_KEY = 'memorium.phone.two'
@@ -55,7 +58,7 @@ function when(a: AlbumSummary) {
   return `${y1}년 ${m1}월 ${d1}일 – ${y1 === y2 ? '' : `${y2}년 `}${m2}월 ${d2}일`
 }
 
-function PhoneViewer({ source, summary, startPage, loaded, sharedId, shares, back }: ViewerProps) {
+function PhoneViewer({ source, summary, startPage, loaded, sharedId, shares, back, video }: ViewerProps) {
   const [album, setAlbum] = useState<Album | null>(loaded ?? null)
   const firstPage = Math.min(startPage, Math.max(0, summary.page_count - 1)) // 없는 쪽 주소면 마지막 쪽
   const link = sharedId ?? `#/album/${encodeURIComponent(summary.id)}`
@@ -86,7 +89,7 @@ function PhoneViewer({ source, summary, startPage, loaded, sharedId, shares, bac
   const { full, rot, enterFull, leaveFull } = useFull(rootRef)
 
   const base = summary.folder
-  const music = useMusic(source, base, album, !!sharedId)
+  const music = useMusic(source, base, album, !!sharedId, video?.open)
   const im = full || (wide && !bars) // 앨범과 넘김 버튼만
   const dbl = im || wide || two
   const total = album?.pages.length ?? summary.page_count
@@ -451,7 +454,7 @@ function PhoneViewer({ source, summary, startPage, loaded, sharedId, shares, bac
         </button>
       </div>
 
-      <footer className="pv-foot">
+      <footer className={`pv-foot${video ? ' four' : ''}`}>
         <button onClick={toggleTwo}>
           <Icon name={two ? 'one' : 'two'} />
           {two ? '한 쪽 보기' : '두 쪽 보기'}
@@ -460,6 +463,12 @@ function PhoneViewer({ source, summary, startPage, loaded, sharedId, shares, bac
           <Icon name="zoom" />
           확대
         </button>
+        {video && (
+          <button onClick={() => video.setOpen(true)}>
+            <Icon name="film" />
+            영상
+          </button>
+        )}
         <button onClick={() => setSheet(true)} disabled={!album}>
           <Icon name="more" />
           더보기
@@ -539,6 +548,12 @@ function PhoneViewer({ source, summary, startPage, loaded, sharedId, shares, bac
               <b>벌려서 크게</b> — 두 손가락으로 벌리면 앨범이 그대로 커지고, 한 손가락으로 끌어 움직여요. 오므리거나{' '}
               <span className="key">앨범으로</span>를 누르면 돌아와요.
             </li>
+            {video && (
+              <li>
+                <b>영상</b> — <span className="key">영상</span>을 누르면 이 여행의 영상이 나와요. <span className="key">앨범으로</span>를 누르면
+                보던 쪽으로 와요.
+              </li>
+            )}
             {iPhone && sharedId && (
               <li>
                 <b>주소창 없이 보기</b> — 사파리의 공유 버튼에서 <span className="key">홈 화면에 추가</span>를 누르고, 홈 화면에 생긴

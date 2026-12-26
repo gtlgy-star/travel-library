@@ -26,7 +26,7 @@ function savedMode(): Mode {
   return localStorage.getItem(MODE_KEY) === '1' ? 1 : 2 // 처음엔 책처럼 두 쪽씩 모아 보기
 }
 
-export function Reader({ source, summary, startPage, loaded, shares, sharedId, back }: ViewerProps) {
+export function Reader({ source, summary, startPage, loaded, shares, sharedId, back, video }: ViewerProps) {
   const [album, setAlbum] = useState<Album | null>(loaded ?? null)
   const firstPage = Math.min(startPage, Math.max(0, summary.page_count - 1)) // 없는 쪽 주소면 마지막 쪽
   const [error, setError] = useState<string | null>(null)
@@ -54,7 +54,7 @@ export function Reader({ source, summary, startPage, loaded, shares, sharedId, b
   const [touch] = useState(() => window.matchMedia('(pointer: coarse)').matches) // 태블릿: 밀기를 직접 처리한다
 
   const base = summary.folder
-  const music = useMusic(source, base, album, !!sharedId)
+  const music = useMusic(source, base, album, !!sharedId, video?.open)
   const total = album?.pages.length ?? summary.page_count
 
   const setMode = (m: Mode, remember = true) => {
@@ -493,6 +493,12 @@ export function Reader({ source, summary, startPage, loaded, shares, sharedId, b
               <Icon name="zoom" />
               확대
             </button>
+            {video && (
+              <button className="tool-btn" onClick={() => video.setOpen(true)}>
+                <Icon name="film" />
+                영상 보기
+              </button>
+            )}
             {album.pdf && (
               <button className="tool-btn" onClick={() => openOutput('pdf')}>
                 <Icon name="download" />
