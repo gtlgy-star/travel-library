@@ -199,6 +199,7 @@ button { font: inherit; }
 .share-pin strong { font-size: 22px; letter-spacing: .18em; color: var(--ink); font-variant-numeric: tabular-nums; }
 .share-pin.what strong { font-size: 17px; letter-spacing: 0; }
 .film-pick { margin: 0; padding: 0; border: 0; }
+.out-note + .film-pick { margin-top: 20px; }
 .film-pick legend { padding: 0; margin-bottom: 8px; font-size: 15px; color: var(--muted); }
 .film-pick label { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 16px; border: 1px solid var(--line); border-radius: 6px; font-size: 17px; cursor: pointer; }
 .film-pick label + label { margin-top: 8px; }
