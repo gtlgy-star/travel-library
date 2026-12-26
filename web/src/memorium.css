@@ -126,7 +126,8 @@ html[data-mem=light] { background: #f4efe7; }
 .mem .shelf3 .cell:last-child .board { width: 3000px; }
 .mem .cap { margin-top: 34px; display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 4px; }
 .mem .cap h3 { font-size: 17px; font-weight: 700; letter-spacing: -.01em; line-height: 1.42; }
-.mem .film { display: inline-flex; align-items: center; gap: 4px; margin-left: 9px; white-space: nowrap; }
+.mem .cap p:has(.film) { display: flex; flex-wrap: wrap; align-items: center; column-gap: 9px; }
+.mem .film { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .mem .film .icon { width: 17px; height: 17px; }
 .mem .cap p { grid-column: 1/-1; margin-top: 3px; color: var(--muted); font-size: 15px; }
 .mem .star { position: relative; z-index: 1; width: 44px; height: 44px; margin: -9px -14px -11px 0; padding: 0; display: grid; place-items: center; color: var(--control); }
