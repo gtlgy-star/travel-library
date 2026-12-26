@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { Icon } from './Icons'
 import { ThemeButton } from './Library'
 import { BrandMark } from './BrandMark'
+import { Opinion } from './Opinion'
 import { Mem, SLOGAN } from './theme'
 
 /**
@@ -35,7 +36,7 @@ export function Maker({ brief }: { /** 자리가 좁은 화면: 이름과 이야
   )
 }
 
-/** 메모리담 이야기(#/story): 로그인 없이 누구나 본다. 글은 사용자가 쓴 그대로 (2026-12-26) */
+/** 메모리담 이야기(#/story): 로그인 없이 누구나 본다. 글은 사용자가 쓴 그대로 (2026-12-26). 끝에서 의견을 받는다 */
 export function Story() {
   useEffect(() => {
     document.title = '메모리담 이야기 — MEMORIDAM'
@@ -78,6 +79,8 @@ export function Story() {
           </ul>
 
           <p className="story-end">{SLOGAN}</p>
+
+          <Opinion />
         </main>
         <footer className="maker">
           <p className="by">
