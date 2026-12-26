@@ -5,7 +5,7 @@
 .vid :focus-visible { outline: 2px solid #f5cd7a; outline-offset: -2px; }
 .vid header { z-index: 2; display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr); align-items: center; padding: calc(4px + env(safe-area-inset-top)) 4px 4px; transition: opacity .35s; }
 .vid header button { justify-self: start; }
-.vid header h2 + button { justify-self: end; }
+.vid header > div { justify-self: end; display: flex; }
 .vid-note { position: absolute; z-index: 3; left: 50%; bottom: 90px; transform: translateX(-50%); width: max-content; max-width: 86vw; margin: 0; padding: 10px 18px; border-radius: 8px; background: rgba(11, 8, 7, .9); text-align: center; }
 .vid h2 { margin: 0; font-size: 17px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vid-stage { position: relative; min-height: 0; }
@@ -24,4 +24,42 @@
   .vid.quiet header { opacity: 0; pointer-events: none; }
   .vid .vid-large { display: none; }
 }
+@media (max-width: 599px) { .vid .slim { min-width: 48px; padding: 0 12px; } .vid .slim span { display: none; } }
+
+/* 쇼츠: 영상이 화면을 다 쓰고, 단추는 위아래에 겹쳤다가 재생 중에는 사라진다 */
+.vid.tall { display: block; }
+.vid.tall .vid-stage { position: absolute; inset: 0; }
+.vid.tall video { cursor: pointer; }
+.vid.tall header { position: absolute; inset: 0 0 auto; padding-bottom: 34px; background: linear-gradient(rgba(11, 8, 7, .82) 45%, transparent); }
+.vid-ctl { position: absolute; z-index: 2; inset: auto 0 0; width: min(100%, 520px); margin: 0 auto; padding: 44px 14px calc(14px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, rgba(11, 8, 7, .86) 42%); transition: opacity .35s; }
+.vid-time { display: flex; align-items: center; gap: 12px; font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.vid-time input { flex: 1; min-width: 0; height: 40px; margin: 0; appearance: none; background: none; cursor: pointer; }
+.vid-time input::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--accent) var(--at), rgba(239, 229, 214, .32) var(--at)); }
+.vid-time input::-moz-range-track { height: 4px; border-radius: 2px; background: rgba(239, 229, 214, .32); }
+.vid-time input::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--accent); }
+.vid-time input::-webkit-slider-thumb { appearance: none; width: 18px; height: 18px; margin-top: -7px; border-radius: 50%; background: var(--accent); }
+.vid-time input::-moz-range-thumb { width: 18px; height: 18px; border: 0; border-radius: 50%; background: var(--accent); }
+.vid-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.vid .vid-btns button { border-radius: 26px; box-shadow: inset 0 0 0 1px rgba(210, 180, 135, .45); }
+.vid .vid-big { position: absolute; z-index: 1; left: 50%; top: 50%; width: 84px; height: 84px; margin: -42px; padding: 0 0 0 5px; border-radius: 50%; background: rgba(11, 8, 7, .62); box-shadow: inset 0 0 0 1.5px var(--accent); color: var(--accent); }
+.vid-big .icon { width: 40px; height: 40px; }
+.vid-big path, .clip-go path { fill: currentColor; }
+.vid-line { position: absolute; z-index: 1; left: 0; bottom: 0; height: 3px; background: var(--accent); opacity: 0; }
+.vid.tall.quiet :is(header, .vid-ctl) { opacity: 0; pointer-events: none; }
+.vid.tall.quiet .vid-line { opacity: .9; }
+.vid.tall .vid-note { bottom: 170px; }
+
+/* 영상 고르기 */
+.clips { list-style: none; margin: 0 -8px; padding: 0; }
+.clips li + li { border-top: 1px solid var(--line); }
+.clips button { width: 100%; padding: 12px 8px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; display: grid; grid-template-columns: 128px minmax(0, 1fr) 44px; gap: 16px; align-items: center; }
+.clips button:hover .clip-go, .clips button:focus-visible .clip-go { background: var(--accent); color: var(--on-accent); }
+.clip-pic { height: 96px; display: grid; place-items: center; }
+.clip-pic > * { width: 128px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 3px; background: var(--paper-2); box-shadow: 0 2px 8px rgba(0, 0, 0, .4); }
+.clip-pic > .tall { width: 54px; aspect-ratio: 9 / 16; }
+.clip-txt b { display: block; font-size: 17px; }
+.clip-txt small { display: block; font-size: 14px; color: var(--muted); }
+.clip-txt .clip-last { color: var(--accent); }
+.clip-go { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); transition: background .2s, color .2s; }
+.clip-go .icon { width: 20px; height: 20px; margin-left: 2px; }
 @media (prefers-reduced-motion: reduce) { .vid * { transition: none !important; animation: none !important; } }

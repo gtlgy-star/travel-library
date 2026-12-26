@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { BundleView } from './BundleView'
+import { ClipList } from './ClipList'
 import { forgetRemovals, useRemovals } from './removals'
 import { forgetFavorites, useFavorites } from './favorites'
 import { Brand, Library, ThemeButton } from './Library'
@@ -64,7 +65,10 @@ function OwnerAlbum({ videos, ...props }: ViewerProps & { summary: AlbumSummary;
   return (
     <>
       <AlbumViewer {...props} video={video} />
-      {video?.open && <VideoPlayer source={props.source} title={props.summary.title} video={video} onClose={() => video.setOpen(false)} />}
+      {video && video.at !== null && (
+        <VideoPlayer key={video.at} source={props.source} title={props.summary.title} video={video} n={video.at} onClose={video.close} />
+      )}
+      {video?.choosing && <ClipList video={video} onClose={video.close} />}
     </>
   )
 }
@@ -156,10 +160,10 @@ function OwnerApp({ hash }: { hash: string }) {
     )
   }
 
-  const v = hash.match(/^#\/video\/([^/?]+)(?:\/(\d+))?/)
+  const v = hash.match(/^#\/video\/([^/?]+)(?:\/(\d+))?(?:\/(\d+))?/)
   if (v) {
     const summary = index?.albums.find((a) => a.id === decodeURIComponent(v[1]))
-    if (summary && films) return <VideoPage key={summary.id} source={source} summary={summary} info={films[summary.id]} start={Number(v[2] ?? 0)} />
+    if (summary && films) return <VideoPage key={summary.id} source={source} summary={summary} list={films[summary.id]} n={Number(v[3] ?? 0)} start={Number(v[2] ?? 0)} />
     if (summary || (!index && !error))
       return (
         <div className="vid">

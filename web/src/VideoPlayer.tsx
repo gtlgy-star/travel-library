@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { Icon } from './Icons'
 import type { Source } from './sources'
 import { useModal } from './useModal'
@@ -11,16 +11,27 @@ interface Props {
   source: Source
   title: string
   video: AlbumVideo
+  /** 몇 번째 영상 */
+  n: number
   onClose: () => void
   /** 따로 뜬 창 안에서 보는 중 */
   alone?: boolean
 }
 
-/** 영상 보기: 앨범 위에 뜨는 화면. 닫으면 보던 쪽으로 돌아간다 */
-export function VideoPlayer({ source, title, video, onClose, alone = false }: Props) {
+const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
+
+/**
+ * 영상 보기: 앨범 위에 뜨는 화면. 닫으면 보던 쪽으로 돌아간다.
+ * 가로 영상은 브라우저의 조작 막대를, 쇼츠는 세로 화면에 맞춘 단추를 쓴다(누르면 멈추고, 재생하면 단추가 사라진다).
+ */
+export function VideoPlayer({ source, title, video, n, onClose, alone = false }: Props) {
   const box = useModal(onClose)
   const el = useRef<HTMLVideoElement>(null)
-  const { file, size } = video.info
+  const { file, size, tall = false, seconds } = video.list[n]
+  const url = video.urls[file]
+  const poster = video.posters[file]
+  const [now, setNow] = useState(() => seen.get(file) ?? 0)
+  const [mute, setMute] = useState(false)
   const [whole, setWhole] = useState<string | null>(null) // 전체를 받은 경우의 주소
   const [must, setMust] = useState(false) // 바로 재생이 안 되어 전체를 받아야 함
   const [got, setGot] = useState(0)
@@ -29,8 +40,8 @@ export function VideoPlayer({ source, title, video, onClose, alone = false }: Pr
   const [playing, setPlaying] = useState(false)
   const [bar, setBar] = useState(true)
   const [touched, setTouched] = useState(0)
-  const need = must || video.url === ''
-  const src = whole ?? (need ? null : video.url)
+  const need = must || url === ''
+  const src = whole ?? (need ? null : url)
 
   useEffect(() => {
     if (!need) return
@@ -67,8 +78,30 @@ export function VideoPlayer({ source, title, video, onClose, alone = false }: Pr
 
   const [blocked, setBlocked] = useState(false)
   const popOut = () => {
-    if (openVideoWindow(video.id, file, el.current?.currentTime || seen.get(file) || 0)) onClose()
+    if (openVideoWindow(video.id, video.list, n, el.current?.currentTime || seen.get(file) || 0)) onClose()
     else setBlocked(true)
+  }
+
+  const flip = () => {
+    const v = el.current
+    if (!v || !src) return
+    if (v.paused) v.play().catch(() => {})
+    else v.pause()
+  }
+  const seek = (t: number) => {
+    const v = el.current
+    if (!v || !src) return
+    v.currentTime = Math.min(Math.max(t, 0), (v.duration || seconds) - 0.05)
+    setNow(v.currentTime)
+    setTouched((k) => k + 1)
+  }
+  const keys = (e: KeyboardEvent) => {
+    if (!tall || e.target instanceof HTMLButtonElement || e.target instanceof HTMLInputElement) return
+    if (e.key === ' ') flip()
+    else if (e.key === 'ArrowLeft') seek(now - 5)
+    else if (e.key === 'ArrowRight') seek(now + 5)
+    else return
+    e.preventDefault()
   }
 
   const large = async () => {
@@ -86,14 +119,15 @@ export function VideoPlayer({ source, title, video, onClose, alone = false }: Pr
 
   return (
     <div
-      className={`vid${bar ? '' : ' quiet'}`}
+      className={`vid${tall ? ' tall' : ''}${bar ? '' : ' quiet'}`}
       role="dialog"
       aria-modal="true"
-      aria-label={`${title} 영상`}
+      aria-label={`${title} ${tall ? '쇼츠' : '영상'}`}
       tabIndex={-1}
       ref={box}
-      onPointerDown={() => setTouched((n) => n + 1)}
-      onPointerMove={(e) => e.pointerType === 'mouse' && setTouched((n) => n + 1)}
+      onKeyDown={keys}
+      onPointerDown={() => setTouched((k) => k + 1)}
+      onPointerMove={(e) => e.pointerType === 'mouse' && setTouched((k) => k + 1)}
     >
       <header>
         <button onClick={onClose}>
@@ -101,19 +135,29 @@ export function VideoPlayer({ source, title, video, onClose, alone = false }: Pr
           {alone ? '창 닫기' : '앨범으로'}
         </button>
         <h2>{title}</h2>
-        {!alone && (
-          <button onClick={popOut}>
-            <Icon name="window" />
-            새 창으로
-          </button>
-        )}
+        <div>
+          {video.list.length > 1 && (
+            <button onClick={video.choose}>
+              <Icon name="list" />
+              영상 목록
+            </button>
+          )}
+          {!alone && (
+            <button className={video.list.length > 1 ? 'slim' : undefined} onClick={popOut} aria-label="새 창으로" title="새 창으로">
+              <Icon name="window" />
+              <span>새 창으로</span>
+            </button>
+          )}
+        </div>
       </header>
       <div className="vid-stage">
         <video
           ref={el}
           src={src ?? undefined}
-          poster={video.poster ?? undefined}
-          controls={!!src}
+          poster={poster}
+          controls={!!src && !tall}
+          muted={mute}
+          onClick={tall ? flip : undefined}
           controlsList="nodownload"
           playsInline
           preload="auto"
@@ -123,14 +167,15 @@ export function VideoPlayer({ source, title, video, onClose, alone = false }: Pr
           }}
           onTimeUpdate={(e) => {
             const now = e.currentTarget.currentTime
+            setNow(now)
             const before = seen.get(file) ?? 0
             seen.set(file, now)
             // 따로 뜬 창은 보던 곳을 주소에 적어 둔다: 앨범 쪽에서 읽고, 새로고침해도 이어진다
-            if (alone && Math.floor(now / 2) !== Math.floor(before / 2)) history.replaceState(history.state, '', videoHash(video.id, now))
+            if (alone && Math.floor(now / 2) !== Math.floor(before / 2)) history.replaceState(history.state, '', videoHash(video.id, n, now))
           }}
           onEnded={() => {
             seen.delete(file)
-            if (alone) history.replaceState(history.state, '', videoHash(video.id, 0))
+            if (alone) history.replaceState(history.state, '', videoHash(video.id, n, 0))
             setPlaying(false)
           }}
           onWaiting={() => setWait(true)}
@@ -163,10 +208,49 @@ export function VideoPlayer({ source, title, video, onClose, alone = false }: Pr
           새 창이 막혔습니다. 브라우저에서 이 사이트의 팝업을 허용해 주세요.
         </p>
       )}
-      <button className="vid-large" onClick={large} disabled={!src}>
-        <Icon name="expand" />
-        가로로 크게 보기
-      </button>
+      {tall ? (
+        <>
+          {!playing && !wait && !error && (
+            <button className="vid-big" onClick={flip} aria-label="재생">
+              <Icon name="play" />
+            </button>
+          )}
+          <div className="vid-ctl">
+            <div className="vid-time">
+              <input
+                type="range"
+                min={0}
+                max={seconds}
+                step={0.1}
+                value={Math.min(now, seconds)}
+                style={{ '--at': `${(Math.min(now, seconds) / seconds) * 100}%` } as CSSProperties}
+                aria-label="보는 곳"
+                aria-valuetext={`${clock(now)} / ${clock(seconds)}`}
+                onChange={(e) => seek(Number(e.target.value))}
+              />
+              <span>
+                {clock(now)} / {clock(seconds)}
+              </span>
+            </div>
+            <div className="vid-btns">
+              <button onClick={flip} disabled={!src}>
+                <Icon name={playing ? 'pause' : 'play'} />
+                {playing ? '일시정지' : '재생'}
+              </button>
+              <button onClick={() => setMute(!mute)} aria-pressed={mute}>
+                <Icon name={mute ? 'silent' : 'sound'} />
+                {mute ? '소리 켜기' : '소리 끄기'}
+              </button>
+            </div>
+          </div>
+          <i className="vid-line" style={{ width: `${(Math.min(now, seconds) / seconds) * 100}%` }} />
+        </>
+      ) : (
+        <button className="vid-large" onClick={large} disabled={!src}>
+          <Icon name="expand" />
+          가로로 크게 보기
+        </button>
+      )}
     </div>
   )
 }

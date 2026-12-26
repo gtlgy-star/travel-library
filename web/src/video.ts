@@ -7,20 +7,40 @@ export interface VideoInfo {
   poster: string
   seconds: number
   size: number
+  /** 쇼츠(9:16)인지. 아니면 가로 여행 영상 */
+  tall?: boolean
+  /** 쇼츠가 여러 편일 때의 이름 */
+  title?: string
 }
-export type Videos = Record<string, VideoInfo>
+/** 앨범 id → 가로 영상 먼저, 그다음 쇼츠 */
+export type Videos = Record<string, VideoInfo[]>
 
 export const VIDEO_DIR = '영상'
 
 export async function loadVideos(source: Source): Promise<Videos> {
   try {
-    return (await source.json<{ videos: Videos }>(`${VIDEO_DIR}/videos.json`)).videos ?? {}
+    const { videos = {}, shorts = {} } = await source.json<{ videos?: Record<string, VideoInfo>; shorts?: Record<string, VideoInfo[]> }>(
+      `${VIDEO_DIR}/videos.json`,
+    )
+    const all: Videos = {}
+    for (const [id, v] of Object.entries(videos)) all[id] = [v]
+    for (const [id, list] of Object.entries(shorts)) all[id] = [...(all[id] ?? []), ...list.map((v) => ({ ...v, tall: true }))]
+    return all
   } catch {
     return {} // 영상이 아직 하나도 없는 서재
   }
 }
 
-export const runtime = (s: number) => `${Math.floor(s / 60)}분${Math.round(s % 60) ? ` ${Math.round(s % 60)}초` : ''}`
+export function runtime(sec: number) {
+  const s = Math.round(sec)
+  return [s >= 60 && `${Math.floor(s / 60)}분`, s % 60 && `${s % 60}초`].filter(Boolean).join(' ')
+}
+
+/** 단추와 책장 표시의 글자: 영상 / 쇼츠 / 영상·쇼츠 */
+export function clipLabel(list: VideoInfo[] | undefined) {
+  if (!list?.length) return null
+  return [list.some((v) => !v.tall) && '영상', list.some((v) => v.tall) && '쇼츠'].filter(Boolean).join('·')
+}
 
 // ------------------------------------------------ 바로 재생 (서비스 워커)
 
@@ -60,7 +80,8 @@ export function videoWorker(token: () => Promise<string>): Promise<boolean> {
 /** 영상마다 보던 곳(초). 닫았다 다시 열면 이어서 본다 (이 화면을 여는 동안만) */
 export const seen = new Map<string, number>()
 
-export const videoHash = (id: string, sec: number) => `#/video/${encodeURIComponent(id)}/${Math.floor(sec)}`
+/** 따로 뜬 창의 주소: 앨범 / 초 / 몇 번째 영상 */
+export const videoHash = (id: string, n: number, sec: number) => `#/video/${encodeURIComponent(id)}/${Math.floor(sec)}/${n}`
 
 let away: { win: Window; id: string } | null = null
 const watchers = new Set<() => void>()
@@ -70,10 +91,11 @@ const tell = () => watchers.forEach((f) => f())
  * 영상을 따로 뜨는 창(휴대폰은 새 탭)으로 연다. 창이 막혔으면 false.
  * 같은 서재에서 연 창에는 로그인 상태(sessionStorage)가 함께 넘어가므로 다시 로그인하지 않는다.
  */
-export function openVideoWindow(id: string, file: string, sec: number): boolean {
-  const w = Math.round(Math.min(1120, screen.availWidth * 0.6))
-  const h = Math.round((w * 9) / 16)
-  const win = window.open(videoHash(id, sec), 'memoridam-video', `popup,width=${w},height=${h}`)
+export function openVideoWindow(id: string, list: VideoInfo[], n: number, sec: number): boolean {
+  const tall = list[n].tall
+  const h = Math.round(tall ? Math.min(960, screen.availHeight * 0.82) : (Math.min(1120, screen.availWidth * 0.6) * 9) / 16)
+  const w = Math.round(tall ? (h * 9) / 16 : (h * 16) / 9)
+  const win = window.open(videoHash(id, n, sec), 'memoridam-video', `popup,width=${w},height=${h}`)
   if (!win) return false
   const mine = { win, id }
   away = mine
@@ -87,8 +109,9 @@ export function openVideoWindow(id: string, file: string, sec: number): boolean 
     }
     try {
       // 새 창에서 보던 곳을 받아 두어, 창을 닫고 앨범에서 다시 열어도 이어진다
-      const at = /^#\/video\/[^/]+\/(\d+)/.exec(win.location.hash)
-      if (at) seen.set(file, Number(at[1]))
+      const at = /^#\/video\/[^/]+\/(\d+)\/(\d+)/.exec(win.location.hash)
+      const info = at && list[Number(at[2])]
+      if (info) seen.set(info.file, Number(at[1]))
     } catch {
       /* 그 창이 다른 사이트로 옮겨 간 경우 */
     }
@@ -106,36 +129,47 @@ export const useVideoWindow = () =>
     () => !!away,
   )
 
-/** 앨범의 영상. 앨범을 열 때 주소와 대표 그림만 준비해 두어, 누르면 바로 시작한다 */
-export function useVideo(source: Source, id: string, info: VideoInfo | undefined) {
-  const [open, setOpen] = useState(false)
-  const [url, setUrl] = useState<string | null>(null)
-  const [poster, setPoster] = useState<string | null>(null)
-  const file = info?.file
-  const pic = info?.poster
-  const size = info?.size ?? 0
+const NONE: VideoInfo[] = []
+
+/** 앨범의 영상들. 앨범을 열 때 주소와 대표 그림만 준비해 두어, 누르면 바로 시작한다 */
+export function useVideo(source: Source, id: string, list: VideoInfo[] = NONE, first: number | null = null) {
+  const [at, setAt] = useState(first) // 보는 중인 영상 (없으면 null)
+  const [choosing, setChoosing] = useState(false)
+  const [last, setLast] = useState(first) // 목록에서 '보던 영상' 표시
+  const [urls, setUrls] = useState<Record<string, string>>({}) // 빈 글자: 바로 재생할 수 없어 전체를 받아야 함
+  const [posters, setPosters] = useState<Record<string, string>>({})
+  const key = list.map((v) => v.file).join('|')
   useEffect(() => {
-    if (!file) return
     let live = true
-    source.video(`${VIDEO_DIR}/${file}`, size).then(
-      (u) => live && setUrl(u ?? ''),
-      () => live && setUrl(''),
-    )
+    for (const { file, poster, size } of list) {
+      const put = (u: string | null) => live && setUrls((m) => ({ ...m, [file]: u ?? '' }))
+      source.video(`${VIDEO_DIR}/${file}`, size).then(put, () => put(null))
+      source.image(`${VIDEO_DIR}/${poster}`).then((u) => live && setPosters((m) => ({ ...m, [file]: u })), () => {})
+    }
     return () => {
       live = false
-      setUrl(null)
+      setUrls({})
+      setPosters({})
     }
-  }, [source, file, size])
-  useEffect(() => {
-    if (!pic) return
-    let live = true
-    source.image(`${VIDEO_DIR}/${pic}`).then((u) => live && setPoster(u), () => {})
-    return () => {
-      live = false
-      setPoster(null)
-    }
-  }, [source, pic])
-  /** '영상' 단추: 새 창에 이미 떠 있으면 그 창을 앞으로 (휴대폰은 탭을 앞으로 꺼낼 수 없어 닫고 여기서 이어 본다) */
+    // 10분마다 목록을 다시 읽어도 같은 영상이면 그대로 둔다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [source, key])
+
+  const pick = useCallback((n: number) => {
+    setChoosing(false)
+    setLast(n)
+    setAt(n)
+  }, [])
+  const choose = useCallback(() => {
+    setAt(null)
+    setChoosing(true)
+  }, [])
+  const close = useCallback(() => {
+    setAt(null)
+    setChoosing(false)
+  }, [])
+  /** 앨범의 단추: 한 편이면 바로 재생, 두 편 이상이면 고르기. 새 창에 이미 떠 있으면 그 창을 앞으로 (휴대폰은 탭을 앞으로 꺼낼 수 없어 닫고 여기서 이어 본다) */
+  const count = list.length
   const show = useCallback(() => {
     if (away && !away.win.closed) {
       if (away.id === id && !window.matchMedia('(pointer: coarse)').matches) return away.win.focus()
@@ -143,8 +177,16 @@ export function useVideo(source: Source, id: string, info: VideoInfo | undefined
       away = null
       tell()
     }
-    setOpen(true)
-  }, [id])
-  return useMemo(() => (info ? { id, info, url, poster, open, setOpen, show } : null), [id, info, url, poster, open, show])
+    if (count > 1) choose()
+    else pick(0)
+  }, [id, count, choose, pick])
+
+  return useMemo(
+    () =>
+      list.length
+        ? { id, list, urls, posters, at, last, choosing, label: clipLabel(list)!, open: at !== null, show, pick, choose, close }
+        : null,
+    [id, list, urls, posters, at, last, choosing, show, pick, choose, close],
+  )
 }
 export type AlbumVideo = NonNullable<ReturnType<typeof useVideo>>

@@ -466,7 +466,7 @@ function PhoneViewer({ source, summary, startPage, loaded, sharedId, shares, bac
         {video && (
           <button onClick={() => video.show()}>
             <Icon name="film" />
-            영상
+            {video.label}
           </button>
         )}
         <button onClick={() => setSheet(true)} disabled={!album}>
@@ -550,7 +550,7 @@ function PhoneViewer({ source, summary, startPage, loaded, sharedId, shares, bac
             </li>
             {video && (
               <li>
-                <b>영상</b> — <span className="key">영상</span>을 누르면 이 여행의 영상이 나와요. <span className="key">앨범으로</span>를 누르면
+                <b>{video.label}</b> — <span className="key">{video.label}</span> 단추를 누르면 이 여행의 영상을 볼 수 있어요.{video.list.length > 1 && ' 여러 편이면 하나를 골라요.'} <span className="key">앨범으로</span>를 누르면
                 보던 쪽으로 와요. <span className="key">새 창으로</span>를 누르면 영상만 따로 열려요.
               </li>
             )}

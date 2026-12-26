@@ -496,7 +496,7 @@ export function Reader({ source, summary, startPage, loaded, shares, sharedId, b
             {video && (
               <button className="tool-btn" onClick={() => video.show()}>
                 <Icon name="film" />
-                영상 보기
+                {video.label.includes('·') ? video.label : `${video.label} 보기`}
               </button>
             )}
             {album.pdf && (
