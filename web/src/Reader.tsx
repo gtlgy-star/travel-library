@@ -494,7 +494,7 @@ export function Reader({ source, summary, startPage, loaded, shares, sharedId, b
               확대
             </button>
             {video && (
-              <button className="tool-btn" onClick={() => video.setOpen(true)}>
+              <button className="tool-btn" onClick={() => video.show()}>
                 <Icon name="film" />
                 영상 보기
               </button>

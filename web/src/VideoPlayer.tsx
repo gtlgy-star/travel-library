@@ -2,15 +2,22 @@ import { useEffect, useRef, useState } from 'react'
 import { Icon } from './Icons'
 import type { Source } from './sources'
 import { useModal } from './useModal'
-import { VIDEO_DIR, type AlbumVideo } from './video'
+import { openVideoWindow, seen, VIDEO_DIR, videoHash, type AlbumVideo } from './video'
 import './video.css'
-
-const seen = new Map<string, number>() // 닫았다 다시 열면 보던 곳부터 (이 화면을 여는 동안만)
 
 type Full = HTMLVideoElement & { webkitEnterFullscreen?: () => void }
 
+interface Props {
+  source: Source
+  title: string
+  video: AlbumVideo
+  onClose: () => void
+  /** 따로 뜬 창 안에서 보는 중 */
+  alone?: boolean
+}
+
 /** 영상 보기: 앨범 위에 뜨는 화면. 닫으면 보던 쪽으로 돌아간다 */
-export function VideoPlayer({ source, title, video, onClose }: { source: Source; title: string; video: AlbumVideo; onClose: () => void }) {
+export function VideoPlayer({ source, title, video, onClose, alone = false }: Props) {
   const box = useModal(onClose)
   const el = useRef<HTMLVideoElement>(null)
   const { file, size } = video.info
@@ -58,6 +65,12 @@ export function VideoPlayer({ source, title, video, onClose }: { source: Source;
     return () => clearTimeout(t)
   }, [playing, touched])
 
+  const [blocked, setBlocked] = useState(false)
+  const popOut = () => {
+    if (openVideoWindow(video.id, file, el.current?.currentTime || seen.get(file) || 0)) onClose()
+    else setBlocked(true)
+  }
+
   const large = async () => {
     const v = el.current as Full | null
     if (!v) return
@@ -84,10 +97,16 @@ export function VideoPlayer({ source, title, video, onClose }: { source: Source;
     >
       <header>
         <button onClick={onClose}>
-          <Icon name="back" />
-          앨범으로
+          <Icon name={alone ? 'close' : 'back'} />
+          {alone ? '창 닫기' : '앨범으로'}
         </button>
         <h2>{title}</h2>
+        {!alone && (
+          <button onClick={popOut}>
+            <Icon name="window" />
+            새 창으로
+          </button>
+        )}
       </header>
       <div className="vid-stage">
         <video
@@ -102,9 +121,16 @@ export function VideoPlayer({ source, title, video, onClose }: { source: Source;
             const at = seen.get(file) ?? 0
             if (at > 5 && at < e.currentTarget.duration - 5) e.currentTarget.currentTime = at
           }}
-          onTimeUpdate={(e) => seen.set(file, e.currentTarget.currentTime)}
+          onTimeUpdate={(e) => {
+            const now = e.currentTarget.currentTime
+            const before = seen.get(file) ?? 0
+            seen.set(file, now)
+            // 따로 뜬 창은 보던 곳을 주소에 적어 둔다: 앨범 쪽에서 읽고, 새로고침해도 이어진다
+            if (alone && Math.floor(now / 2) !== Math.floor(before / 2)) history.replaceState(history.state, '', videoHash(video.id, now))
+          }}
           onEnded={() => {
             seen.delete(file)
+            if (alone) history.replaceState(history.state, '', videoHash(video.id, 0))
             setPlaying(false)
           }}
           onWaiting={() => setWait(true)}
@@ -122,7 +148,7 @@ export function VideoPlayer({ source, title, video, onClose }: { source: Source;
         {error ? (
           <div className="vid-say" role="alert">
             <p>영상을 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.</p>
-            <button onClick={onClose}>앨범으로 돌아가기</button>
+            <button onClick={onClose}>{alone ? '창 닫기' : '앨범으로 돌아가기'}</button>
           </div>
         ) : (
           wait && (
@@ -132,6 +158,11 @@ export function VideoPlayer({ source, title, video, onClose }: { source: Source;
           )
         )}
       </div>
+      {blocked && (
+        <p className="vid-note" role="alert">
+          새 창이 막혔습니다. 브라우저에서 이 사이트의 팝업을 허용해 주세요.
+        </p>
+      )}
       <button className="vid-large" onClick={large} disabled={!src}>
         <Icon name="expand" />
         가로로 크게 보기

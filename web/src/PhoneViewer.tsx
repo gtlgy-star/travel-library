@@ -464,7 +464,7 @@ function PhoneViewer({ source, summary, startPage, loaded, sharedId, shares, bac
           확대
         </button>
         {video && (
-          <button onClick={() => video.setOpen(true)}>
+          <button onClick={() => video.show()}>
             <Icon name="film" />
             영상
           </button>
@@ -551,7 +551,7 @@ function PhoneViewer({ source, summary, startPage, loaded, sharedId, shares, bac
             {video && (
               <li>
                 <b>영상</b> — <span className="key">영상</span>을 누르면 이 여행의 영상이 나와요. <span className="key">앨범으로</span>를 누르면
-                보던 쪽으로 와요.
+                보던 쪽으로 와요. <span className="key">새 창으로</span>를 누르면 영상만 따로 열려요.
               </li>
             )}
             {iPhone && sharedId && (

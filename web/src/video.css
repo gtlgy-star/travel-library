@@ -3,8 +3,10 @@
 .vid button { font: inherit; color: inherit; background: none; border: 0; min-height: 48px; padding: 0 14px; display: flex; align-items: center; justify-content: center; gap: 7px; cursor: pointer; white-space: nowrap; }
 .vid .icon { width: 21px; height: 21px; }
 .vid :focus-visible { outline: 2px solid #f5cd7a; outline-offset: -2px; }
-.vid header { z-index: 2; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; padding: calc(4px + env(safe-area-inset-top)) 4px 4px; transition: opacity .35s; }
+.vid header { z-index: 2; display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr); align-items: center; padding: calc(4px + env(safe-area-inset-top)) 4px 4px; transition: opacity .35s; }
 .vid header button { justify-self: start; }
+.vid header h2 + button { justify-self: end; }
+.vid-note { position: absolute; z-index: 3; left: 50%; bottom: 90px; transform: translateX(-50%); width: max-content; max-width: 86vw; margin: 0; padding: 10px 18px; border-radius: 8px; background: rgba(11, 8, 7, .9); text-align: center; }
 .vid h2 { margin: 0; font-size: 17px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vid-stage { position: relative; min-height: 0; }
 .vid video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: transparent; outline: 0; }

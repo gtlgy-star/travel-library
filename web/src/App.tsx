@@ -13,6 +13,7 @@ import { DriveSource, makeSource } from './sources'
 import { BRAND, Mem } from './theme'
 import type { AlbumSummary, LibraryIndex } from './types'
 import { loadVideos, useVideo, type Videos } from './video'
+import { VideoPage } from './VideoPage'
 import { VideoPlayer } from './VideoPlayer'
 
 function useHash() {
@@ -59,7 +60,7 @@ export default function App() {
 
 /** 내 서재의 앨범: 영상이 있으면 앨범 위에 띄워 보여 준다 */
 function OwnerAlbum({ videos, ...props }: ViewerProps & { summary: AlbumSummary; videos: Videos }) {
-  const video = useVideo(props.source, videos[props.summary.id])
+  const video = useVideo(props.source, props.summary.id, videos[props.summary.id])
   return (
     <>
       <AlbumViewer {...props} video={video} />
@@ -68,6 +69,7 @@ function OwnerAlbum({ videos, ...props }: ViewerProps & { summary: AlbumSummary;
   )
 }
 
+const NONE: Videos = {}
 const SHELF = { href: '#/', label: '서재' }
 
 function OwnerApp({ hash }: { hash: string }) {
@@ -75,7 +77,8 @@ function OwnerApp({ hash }: { hash: string }) {
   const drive = source instanceof DriveSource ? source : null
   const [signedIn, setSignedIn] = useState(drive ? drive.signedIn : true)
   const [full, setIndex] = useState<LibraryIndex | null>(null)
-  const [videos, setVideos] = useState<Videos>({})
+  const [films, setVideos] = useState<Videos | null>(null) // 아직 읽지 않았으면 null
+  const videos = films ?? NONE
   const [error, setError] = useState<string | null>(null)
   // 개발용: ?local&fakeshare 이면 메모리 안의 가짜 Drive 로 공유 화면을 시험한다 (배포판에서는 빠짐)
   const fake = useMemo(
@@ -153,6 +156,19 @@ function OwnerApp({ hash }: { hash: string }) {
     )
   }
 
+  const v = hash.match(/^#\/video\/([^/?]+)(?:\/(\d+))?/)
+  if (v) {
+    const summary = index?.albums.find((a) => a.id === decodeURIComponent(v[1]))
+    if (summary && films) return <VideoPage key={summary.id} source={source} summary={summary} info={films[summary.id]} start={Number(v[2] ?? 0)} />
+    if (summary || (!index && !error))
+      return (
+        <div className="vid">
+          <div className="vid-say" role="status">
+            <p>영상을 불러오는 중…</p>
+          </div>
+        </div>
+      )
+  }
   const m = hash.match(/^#\/album\/([^/?]+)(?:\/(\d+))?/)
   if (m && index) {
     const summary = index.albums.find((a) => a.id === decodeURIComponent(m[1]))
@@ -187,7 +203,7 @@ function OwnerApp({ hash }: { hash: string }) {
               forgetFavorites()
               forgetRemovals()
               setIndex(null)
-              setVideos({})
+              setVideos(null)
               setError(null)
               setSignedIn(false)
             }

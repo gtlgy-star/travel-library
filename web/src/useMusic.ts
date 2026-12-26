@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { trackOf } from './music'
 import type { Source } from './sources'
 import type { Album } from './types'
+import { useVideoWindow } from './video'
 
 const KEY = 'memorium.music'
 const RISE = 5 // 초: 갑자기 커지지 않게 서서히
@@ -17,9 +18,11 @@ const curve = Float32Array.from({ length: 64 }, (_, i) => LOUD * (i / 63) ** 2)
  * 받는 순서: 표지와 처음 몇 쪽 → 음악 → 나머지 쪽의 작은 이미지. 음악을 기다리느라 앨범이 늦어지지 않는다.
  * 브라우저는 누르기 전에는 소리를 막으므로, 공유받은 앨범은 처음 누를 때(보통 '앨범 펼치기') 시작한다.
  * 내 앨범은 서재에서 눌러 들어오므로 바로 시작해 보고, 막히면 다음에 누를 때 시작한다.
- * quiet: 영상을 보는 동안은 멈추고, 끝나면 듣던 곳부터 다시 서서히.
+ * quiet: 영상을 보는 동안은(따로 띄운 창에서 볼 때도) 멈추고, 끝나면 듣던 곳부터 다시 서서히.
  */
-export function useMusic(source: Source, base: string, album: Album | null, shared: boolean, quiet = false) {
+export function useMusic(source: Source, base: string, album: Album | null, shared: boolean, watching = false) {
+  const apart = useVideoWindow()
+  const quiet = watching || apart
   const url = album ? trackOf(album) : null
   const [wish, setWish] = useState(() => localStorage.getItem(KEY) !== 'off')
   const rig = useRef<{ audio: HTMLAudioElement; ctx: AudioContext | null; gain: GainNode | null } | null>(null)
