@@ -1,6 +1,8 @@
 import { PageFlip } from 'page-flip'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { BetaChip, Maker } from './About'
+import { Maker } from './About'
+import { AutoButton } from './AutoButton'
+import { useAutoPlay } from './autoplay'
 import { BrandMark, Logo } from './BrandMark'
 import { BRAND } from './theme'
 import { FullNote } from './FullNote'
@@ -265,7 +267,9 @@ function PhoneViewer({ source, summary, startPage, loaded, sharedId, shares, bac
   // 두 쪽 보기에서 표지·뒤표지가 홀로 보일 때는 가운데로
   const shift = dbl && vis.length === 1 ? (atStart ? 'translateX(-25%)' : atEnd ? 'translateX(25%)' : undefined) : undefined
   const prev = () => flipRef.current?.flipPrev()
-  const next = () => flipRef.current?.flipNext()
+  const next = () => {
+    if (!auto.turning()) flipRef.current?.flipNext()
+  }
 
   const photoZoom = (from?: string) => album && setZoom(photoView(album, base, vis, from))
   const closeZoom = useCallback(() => setZoom(null), [])
@@ -310,6 +314,17 @@ function PhoneViewer({ source, summary, startPage, loaded, sharedId, shares, bac
     h: geo?.ph ?? 0,
     place: `${page} ${dbl} ${wide} ${rot}`,
     sharp: (s) => geo && vis.forEach((i) => ensure(i, geo.pw * s)),
+  })
+
+  const auto = useAutoPlay({
+    root: rootRef,
+    flip: flipRef,
+    album,
+    vis,
+    atEnd,
+    hold: mag || !!intro || !!zoom || !!output,
+    ready: (i) => !!imgsRef.current[i]?.src && imgsRef.current[i].complete && imgsRef.current[i].naturalWidth > 0,
+    load: (i) => geo && ensure(i, geo.pw),
   })
 
   // 밀기 = 넘기기, 사진 누르기 = 그 사진부터 확대, 두 번 누르기 = 그 자리에서 크게 (다시 두 번 누르면 원래대로)
@@ -430,6 +445,9 @@ function PhoneViewer({ source, summary, startPage, loaded, sharedId, shares, bac
             <button className="pv-side" style={{ right: geo?.side }} onClick={next} disabled={atEnd} aria-label="다음 쪽">
               <Icon name="next" />
             </button>
+            <div className="auto-at" style={{ right: geo?.side }}>
+              <AutoButton auto={auto} className="side" />
+            </div>
           </>
         )}
       </div>
@@ -453,6 +471,7 @@ function PhoneViewer({ source, summary, startPage, loaded, sharedId, shares, bac
         <button onClick={next} disabled={!album || atEnd} aria-label="다음 쪽">
           <Icon name="next" />
         </button>
+        {!im && <AutoButton auto={auto} />}
       </div>
 
       <footer className={`pv-foot${video ? ' four' : ''}`}>
@@ -465,7 +484,7 @@ function PhoneViewer({ source, summary, startPage, loaded, sharedId, shares, bac
           확대
         </button>
         {video && (
-          <button onClick={() => video.show()}>
+          <button onClick={() => { auto.stop(); video.show() }}>
             <Icon name="film" />
             {video.label}
           </button>
@@ -535,6 +554,9 @@ function PhoneViewer({ source, summary, startPage, loaded, sharedId, shares, bac
               <b>쪽 넘기기</b> — 화살표를 누르거나 앨범을 옆으로 밀어요. 가운데 막대를 끌면 원하는 쪽으로 바로 가요.
             </li>
             <li>
+              <b>자동 넘김</b> — 다음 화살표 옆의 <Icon name="play" />를 누르면 저절로 넘어가요. 넘기는 시간은 그때 나오는 막대에서 골라요. 다시 누르면 멈춰요.
+            </li>
+            <li>
               <b>가로로 크게</b> — 앨범 오른쪽 위 <Icon name="expand" />를 누르거나 휴대폰을 옆으로 돌려요. 돌아올 때는 오른쪽 위{' '}
               <Icon name="shrink" />를 눌러요.
             </li>
@@ -579,7 +601,6 @@ function PhoneViewer({ source, summary, startPage, loaded, sharedId, shares, bac
                 {back.label}
               </a>
             )}
-            <BetaChip />
             <Logo />
           </div>
           <div className="pv-scene">

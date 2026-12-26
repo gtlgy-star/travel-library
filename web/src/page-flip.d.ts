@@ -40,6 +40,7 @@ declare module 'page-flip' {
     getCurrentPageIndex(): number
     getPageCount(): number
     getOrientation(): 'portrait' | 'landscape'
+    getState(): 'read' | 'flipping' | 'user_fold' | 'fold_corner'
     update(): void
     destroy(): void
   }

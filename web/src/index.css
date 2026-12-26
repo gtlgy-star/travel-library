@@ -78,6 +78,32 @@ button { font: inherit; }
 .turn-row { display: none; }
 .reader .turn-big { flex: 1; max-width: 12rem; min-height: 48px; border-radius: 4px; background: rgba(239, 229, 214, .07); display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 
+/* 자동 넘김: 다음 화살표 곁의 작은 단추. 시간 막대는 앨범 바깥 여백에 잠깐만 */
+.auto { position: relative; z-index: 6; width: 44px; height: 44px; }
+.auto-btn { position: relative; display: grid; place-items: center; width: 44px; height: 44px; color: var(--ink); opacity: .85; }
+.auto-btn .icon { width: 20px; height: 20px; }
+.auto:not(.on) .auto-btn .icon path { fill: currentColor; }
+.auto-btn:hover:not(:disabled) { opacity: 1; }
+.auto-btn:disabled { opacity: .2; cursor: default; }
+.auto.on .auto-btn { color: #f5cd7a; opacity: 1; }
+.auto-ring { position: absolute; inset: 0; width: 44px; height: 44px; transform: rotate(-90deg); }
+.auto-ring circle { fill: none; stroke: rgba(245, 205, 122, .22); stroke-width: 1.6; }
+.auto-ring circle + circle { stroke: #f5cd7a; stroke-linecap: round; stroke-dasharray: 1 2; stroke-dashoffset: calc(1 - var(--auto, 0)); }
+.auto-bar { position: absolute; z-index: 1; display: flex; padding: 2px; border: 1px solid rgba(210, 180, 135, .5); border-radius: 22px; background: rgba(38, 28, 23, .97); box-shadow: 0 6px 22px rgba(0, 0, 0, .45); animation: auto-bar .18s both; }
+.auto-bar button { display: grid; place-items: center; min-width: 50px; height: 38px; border-radius: 19px; color: var(--ink); font-size: 14px; white-space: nowrap; }
+.auto-bar button.sel { background: #f5cd7a; color: #17110e; font-weight: 600; }
+@keyframes auto-bar { from { opacity: 0; } }
+/* PC: 다음 화살표 아래, 막대는 그 아래로 */
+.stage > .auto { position: absolute; top: calc(50% + 40px); right: max(12px, calc(50% - var(--bw, 100vw) / 2 - 62px)); }
+.auto.side .auto-bar { flex-direction: column; top: 48px; left: 50%; transform: translateX(-50%); }
+.auto.side .auto-bar button { min-width: 0; width: 44px; height: 36px; }
+.reader.im .stage > .auto { top: calc(50% + 44px); right: max(1px, calc(50% - var(--bw, 100vw) / 2 - 50px)); }
+.reader.im .auto.side .auto-bar button { width: 38px; }
+.reader.mag .auto { visibility: hidden; }
+/* 책 아래 '이전 쪽 / 다음 쪽' 사이 (좁은 창) */
+.turn-row > .auto { align-self: center; }
+.turn-row > .auto .auto-bar { bottom: 50px; left: 50%; transform: translateX(-50%); }
+
 /* 메뉴 숨김 / 다시 보기 (태블릿) */
 .reader.bars-off :is(.reader-bar, .reader-foot) { display: none; }
 .reader .menu-show { position: absolute; top: calc(6px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 6; background: rgba(38, 28, 23, .9); border: 1px solid var(--line); }
@@ -98,6 +124,7 @@ button { font: inherit; }
   .reader-title strong { max-width: 92vw; }
   .stage { padding: 4px 8px; }
   .turn { display: none; }
+  .stage > .auto { display: none; }
   .turn-row { display: flex; justify-content: center; gap: 12px; padding: 6px 12px 2px; }
   .seg { margin: 0; }
 }
@@ -127,6 +154,13 @@ button { font: inherit; }
 .reader.rot, .pv.rot { inset: auto; top: 0; left: 100%; width: 100vh; width: 100dvh; height: 100vw; transform: rotate(90deg); transform-origin: 0 0; }
 .reader.rot .stage, .pv.rot .pv-stage { padding: 0 max(46px, calc(env(safe-area-inset-bottom) + 44px)) 0 max(46px, calc(env(safe-area-inset-top) + 44px)); }
 .rot :is(.full-x, .pv-x) { right: max(1px, env(safe-area-inset-bottom)); }
+
+/* 낮은 화면: 막대가 아래로 다 들어가지 않으므로 다음 화살표 자리에 잠깐 */
+@media (max-height: 620px) {
+  .auto.side .auto-bar { top: auto; bottom: 44px; }
+  .auto.side .auto-bar button { height: 33px; }
+  .stage:has(.auto.open) .turn.next { visibility: hidden; }
+}
 
 /* 도움말 */
 .help { margin: 4px 0 0; padding-left: 18px; display: grid; gap: 10px; font-size: 16px; line-height: 1.6; }

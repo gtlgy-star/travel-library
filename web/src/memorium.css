@@ -273,5 +273,5 @@ html[data-mem=light] { background: #f4efe7; }
 .mem .story ul { margin: 0; padding-left: 1.2em; }
 .mem .story li + li { margin-top: 5px; }
 .mem .story li::marker { color: var(--accent); }
-.mem .story textarea { display: block; width: 100%; margin-top: 14px; padding: 14px 16px; border: 1px solid var(--control); border-radius: 4px; background: var(--panel); color: var(--ink); font: inherit; line-height: 1.6; resize: vertical; }
-.mem .story-send { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+.mem .story p + p { margin-top: 14px; }
+.mem .story-end { margin: 44px 0 0; text-align: center; font-weight: 600; color: var(--logo); }

@@ -8,6 +8,8 @@ import type { ViewerProps } from './PhoneViewer'
 import { ShareAlert, ShareSwitch } from './Share'
 import type { Album, PageInfo } from './types'
 import { BetaChip } from './About'
+import { AutoButton } from './AutoButton'
+import { useAutoPlay } from './autoplay'
 import { BrandMark } from './BrandMark'
 import { Icon } from './Icons'
 import { useFull } from './useFull'
@@ -278,19 +280,36 @@ export function Reader({ source, summary, startPage, loaded, shares, sharedId, b
     busyRef.current = busy
   })
 
+  const atStart = vis[0] <= 0
+  const atEnd = vis[vis.length - 1] >= total - 1
+  // 두 쪽 보기에서 표지·뒤표지가 홀로 보일 때는 가운데로
+  const shift = alone ? (vis[0] === 0 ? '-25%' : vis[0] === total - 1 ? '25%' : '') : ''
+  const auto = useAutoPlay({
+    root: wrapRef,
+    flip: flipRef,
+    album,
+    vis,
+    atEnd,
+    hold: mag || !!help || !!zoom || !!output,
+    ready: (i) => !!imgsRef.current[i]?.src && imgsRef.current[i].complete && imgsRef.current[i].naturalWidth > 0,
+    load: ensure,
+  })
+  const { turning } = auto
+
   // 키보드
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
       if (zoom || document.querySelector('[aria-modal]')) return // 위에 창이 떠 있으면 그 창이 받는다
-      if (e.key === 'ArrowRight' || e.key === 'PageDown') flipRef.current?.flipNext()
-      else if (e.key === 'ArrowLeft' || e.key === 'PageUp') flipRef.current?.flipPrev()
+      if (e.key === 'ArrowRight' || e.key === 'PageDown') {
+        if (!turning()) flipRef.current?.flipNext()
+      } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') flipRef.current?.flipPrev()
       else if (e.key === 'Home') flipRef.current?.turnToPage(0)
       else if (e.key === 'Escape' && full) leaveFull()
       else if (e.key === 'Escape' && !document.fullscreenElement && back) location.hash = back.href
     }
     window.addEventListener('keydown', on)
     return () => window.removeEventListener('keydown', on)
-  }, [zoom, back, full, leaveFull])
+  }, [zoom, back, full, leaveFull, turning])
 
   // 쪽 위에서 한 번 누르기(메뉴 보이기/숨기기) · 두 번 누르기(태블릿은 그 자리에서 크게, PC 는 쪽 확대 화면)
   const tap = useRef<{ x: number; y: number; t: number; type: string } | null>(null)
@@ -321,7 +340,7 @@ export function Reader({ source, summary, startPage, loaded, shares, sharedId, b
       const move = rot ? e.clientY - d.y : e.clientX - d.x // 돌린 화면에서 옆으로 밀기는 기기 기준 위아래
       if (Math.abs(move) > 30) {
         swiped.current = true
-        if (move < 0) flipRef.current?.flipNext()
+        if (move < 0) next()
         else flipRef.current?.flipPrev()
         return
       }
@@ -350,13 +369,11 @@ export function Reader({ source, summary, startPage, loaded, shares, sharedId, b
     setHelp(null)
   }
 
-  const atStart = vis[0] <= 0
-  const atEnd = vis[vis.length - 1] >= total - 1
-  // 두 쪽 보기에서 표지·뒤표지가 홀로 보일 때는 가운데로
-  const shift = alone ? (vis[0] === 0 ? '-25%' : vis[0] === total - 1 ? '25%' : '') : ''
   const pageLabel = total ? `${pagesName(vis, total)}` : ''
   const prev = () => flipRef.current?.flipPrev()
-  const next = () => flipRef.current?.flipNext()
+  const next = () => {
+    if (!turning()) flipRef.current?.flipNext()
+  }
 
   return (
     <div className={`reader${bars ? '' : ' bars-off'}${full ? ' im' : ''}${rot ? ' rot' : ''}${mag ? ' mag' : ''}`} ref={wrapRef} {...bind}>
@@ -432,6 +449,7 @@ export function Reader({ source, summary, startPage, loaded, shares, sharedId, b
             >
               <Icon name="next" />
             </button>
+            <AutoButton auto={auto} className="side" />
           </>
         )}
         {full && <MusicButton music={music} className="pv-music" />}
@@ -454,6 +472,7 @@ export function Reader({ source, summary, startPage, loaded, shares, sharedId, b
             <Icon name="prev" />
             이전 쪽
           </button>
+          <AutoButton auto={auto} />
           <button className={`turn-big${page === 0 ? ' hint' : ''}`} onClick={next} disabled={atEnd}>
             다음 쪽
             <Icon name="next" />
@@ -498,7 +517,7 @@ export function Reader({ source, summary, startPage, loaded, shares, sharedId, b
               확대
             </button>
             {video && (
-              <button className="tool-btn" onClick={() => video.show()}>
+              <button className="tool-btn" onClick={() => { auto.stop(); video.show() }}>
                 <Icon name="film" />
                 {video.label.includes('·') ? video.label : `${video.label} 보기`}
               </button>
@@ -546,6 +565,9 @@ export function Reader({ source, summary, startPage, loaded, shares, sharedId, b
             <ul className="help">
               <li>
                 <b>쪽 넘기기</b> — 화살표를 누르거나 책장을 옆으로 밀어요. 아래 막대를 끌면 원하는 쪽으로 바로 가요.
+              </li>
+              <li>
+                <b>자동 넘김</b> — 다음 화살표 아래의 <Icon name="play" />를 누르면 저절로 넘어가요. 넘기는 시간은 그때 나오는 막대에서 골라요. 다시 누르면 멈춰요.
               </li>
               <li>
                 <b>확대</b> — <span className="key">확대</span>를 누르면 지금 펼친 쪽의 사진을 한 장씩 크게 보여 줘요.{' '}
