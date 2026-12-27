@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { AlbumWithVideo } from './AlbumWithVideo'
 import { Failed, Notice } from './Notice'
+import { GONE } from './publicDrive'
 import { makeSharedSource } from './sources'
 import { summaryOf, type Album } from './types'
 import { loadSharedVideos, type VideoInfo } from './video'
@@ -41,6 +42,7 @@ export function SharedView({
   const [error, setError] = useState<string | null>(made.error)
 
   useEffect(() => {
+    if (made.source) made.source.onGone = () => setError(GONE)
     made.source
       ?.json<Album>('album.json')
       .then((a) => {

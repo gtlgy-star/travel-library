@@ -1,4 +1,6 @@
 import { videoWorker } from './video'
+import { openMirror, type Mirror } from './mirror'
+import { askDrive, BLOCKED, GONE, publicApi, publicFile } from './publicDrive'
 
 /**
  * 앨범 데이터 읽기.
@@ -18,6 +20,8 @@ export interface Source {
   /** 바로 재생할 수 있는 영상 주소. 이 브라우저에서 안 되면 null (wholeVideo 로 전체를 받는다) */
   video(path: string, size: number): Promise<string | null>
   wholeVideo(path: string, size: number, got: (bytes: number) => void, stop: AbortSignal): Promise<string>
+  /** 보는 중에 공유가 꺼진 것을 알았을 때 (공유 링크로 연 앨범만) */
+  onGone?: () => void
 }
 
 const memo = new Map<string, Promise<string>>()
@@ -133,8 +137,7 @@ abstract class DriveBase implements Source {
         do {
           const q = encodeURIComponent(`'${folderId}' in parents and trashed=false`)
           const fields = encodeURIComponent('nextPageToken,files(id,name,mimeType,md5Checksum,modifiedTime)')
-          const r = await this.api(`${API}/files?q=${q}&fields=${fields}&pageSize=1000&pageToken=${pageToken}`)
-          const data = await r.json()
+          const data = await this.listing(`${API}/files?q=${q}&fields=${fields}&pageSize=1000&pageToken=${pageToken}`)
           for (const f of data.files as DriveFile[]) out.set(f.name, f)
           pageToken = data.nextPageToken || ''
         } while (pageToken)
@@ -144,6 +147,15 @@ abstract class DriveBase implements Source {
       this.folders.set(folderId, p)
     }
     return this.folders.get(folderId)!
+  }
+
+  protected async listing(url: string): Promise<{ files: DriveFile[]; nextPageToken?: string }> {
+    return (await this.api(url)).json()
+  }
+
+  /** 파일 내용을 받는다 */
+  protected async media<T>(f: DriveFile, _path: string, read: (r: Response) => Promise<T>, stop?: AbortSignal): Promise<T> {
+    return read(await this.api(`${API}/files/${f.id}?alt=media`, { signal: stop }))
   }
 
   protected clearListings() {
@@ -164,18 +176,16 @@ abstract class DriveBase implements Source {
 
   async json<T>(path: string): Promise<T> {
     const f = await this.resolve(path)
-    const r = await this.api(`${API}/files/${f.id}?alt=media`)
-    return r.json()
+    return this.media(f, path, (r) => r.json() as Promise<T>)
   }
 
   private async blob(path: string): Promise<Blob> {
     const f = await this.resolve(path)
     const key = `https://drive-cache.local/${f.id}/${f.md5Checksum || f.modifiedTime || ''}`
-    const cache = 'caches' in window ? await caches.open(IMAGE_CACHE) : null
+    const cache = 'caches' in window ? await caches.open(IMAGE_CACHE).catch(() => null) : null // 저장을 막은 브라우저
     const hit = cache && (await cache.match(key))
     if (hit) return hit.blob()
-    const r = await this.api(`${API}/files/${f.id}?alt=media`)
-    const b = await r.blob()
+    const b = await this.media(f, path, (r) => r.blob())
     cache?.put(key, new Response(b, { headers: { 'Content-Type': b.type } })).catch(() => {})
     return b
   }
@@ -205,17 +215,19 @@ abstract class DriveBase implements Source {
   /** 영상 전체를 받는다 (크므로 저장해 두지는 않는다) */
   async wholeVideo(path: string, _size: number, got: (bytes: number) => void, stop: AbortSignal) {
     const f = await this.resolve(path)
-    const r = await this.api(`${API}/files/${f.id}?alt=media`, { signal: stop })
-    const parts: Uint8Array<ArrayBuffer>[] = []
-    let n = 0
-    const read = r.body!.getReader()
-    for (;;) {
-      const { done, value } = await read.read()
-      if (done) break
-      parts.push(value)
-      got((n += value.length))
+    const take = async (r: Response) => {
+      const parts: Uint8Array<ArrayBuffer>[] = []
+      let n = 0
+      const read = r.body!.getReader()
+      for (;;) {
+        const { done, value } = await read.read()
+        if (done) break
+        parts.push(value)
+        got((n += value.length))
+      }
+      return URL.createObjectURL(new Blob(parts, { type: 'video/mp4' }))
     }
-    return URL.createObjectURL(new Blob(parts, { type: 'video/mp4' }))
+    return this.media(f, path, take, stop)
   }
 }
 
@@ -450,7 +462,7 @@ export interface DriveFiles {
 }
 
 /** 공유 묶음 파일(받는 사람용)을 읽는다. 로그인 없이 공개 API 키로. 로컬 모드에서는 library/공유 묶음/<id>.json */
-export async function fetchBundle<T>(id: string): Promise<T> {
+export async function fetchBundle<T>(id: string, onGone: () => void = () => {}): Promise<T> {
   const params = new URLSearchParams(location.search)
   if (import.meta.env.DEV && params.has('fakeshare')) {
     const f = (window as unknown as { __fake?: { files: Map<string, { data: T }>; perm: Set<string> } }).__fake
@@ -465,11 +477,52 @@ export async function fetchBundle<T>(id: string): Promise<T> {
   }
   const key = import.meta.env.VITE_GOOGLE_API_KEY as string | undefined
   if (!key) throw new Error('공유 보기 설정(VITE_GOOGLE_API_KEY)이 없습니다')
-  const r = await fetch(`${API}/files/${encodeURIComponent(id)}?alt=media&key=${encodeURIComponent(key)}`, { cache: 'no-cache' })
-  if (r.status === 403 || r.status === 404) throw new Error('공유가 끝났거나 없는 묶음입니다')
-  if (!r.ok) throw new Error(`Drive 오류 ${r.status}`)
-  return r.json()
+  const copy = await mirrorOf(id, key, onGone)
+  const doc = await copy?.read('bundle.json')
+  if (doc && !copy!.old) return JSON.parse(textOf(doc))
+  try {
+    return await kept(`file/${id}`, (again) => publicFile(id, key, false, (r) => r.json() as Promise<T>, undefined, doc ? 0 : again))
+  } catch (e) {
+    if (doc && blocked(e)) return JSON.parse(textOf(doc))
+    throw e
+  }
 }
+
+/** 공유받은 앨범의 정보를 새로 받고, Google 이 막았을 때만 이 기기에서 지난번에 본 것을 쓴다. 공유가 끝났으면 지운다. */
+async function kept<T>(name: string, load: (again?: number) => Promise<T>): Promise<T> {
+  const at = `https://drive-cache.local/shared/${encodeURIComponent(name)}`
+  const cache = 'caches' in window ? await caches.open(IMAGE_CACHE).catch(() => null) : null
+  const old = await cache?.match(at).catch(() => undefined)
+  try {
+    const data = await load(old ? 0 : undefined) // 볼 것이 있으면 막혔을 때 기다리지 않는다
+    cache?.put(at, new Response(JSON.stringify(data))).catch(() => {})
+    return data
+  } catch (e) {
+    if ((e as Error).message === GONE) cache?.delete(at).catch(() => {})
+    if (old && (e as Error).message === BLOCKED) return old.json()
+    throw e
+  }
+}
+
+/** 앨범을 여는 동안 Drive 의 답을 기다리는 시간 (ms). 늦으면 사본을 먼저 보여 준다 */
+const ASK = 800
+
+/** old: 그 사이 앨범을 고쳤다. Drive 의 새것을 먼저 받고, 막혔을 때만 사본을 쓴다 */
+type Copy = Mirror & { old: boolean }
+
+/** 쓸 수 있는 사본. 공유가 꺼졌으면 null. late: 사본을 보여 준 뒤에야 공유가 꺼진 것을 알았을 때 */
+async function mirrorOf(id: string, key: string, late: () => void): Promise<Copy | null> {
+  const m = await openMirror(id, import.meta.env.BASE_URL)
+  if (!m) return null
+  const { id: file, md5 } = m.find(m.head)!
+  const asked = askDrive(file, md5, key)
+  const now = await Promise.race([asked, new Promise<'slow'>((r) => setTimeout(() => r('slow'), ASK))])
+  if (now === 'slow') asked.then((a) => a === 'gone' && late())
+  return now === 'gone' ? null : { ...m, old: now === 'changed' }
+}
+
+const blocked = (e: unknown) => (e as Error).message === BLOCKED
+const textOf = (b: ArrayBuffer) => new TextDecoder().decode(b)
 
 /** 공유 링크로 연 앨범: 로그인 없이, 공유가 켜진 앨범 폴더 하나만 읽는다 (공개 API 키). */
 export class PublicSource extends DriveBase {
@@ -485,10 +538,61 @@ export class PublicSource extends DriveBase {
   }
 
   protected async api(url: string): Promise<Response> {
-    const r = await fetch(`${url}${url.includes('?') ? '&' : '?'}key=${encodeURIComponent(this.key)}`)
-    if (r.status === 403 || r.status === 404) throw new Error('공유가 끝났거나 없는 앨범입니다')
-    if (!r.ok) throw new Error(`Drive 오류 ${r.status}`)
-    return r
+    return new Response(JSON.stringify(await publicApi(url, this.key)))
+  }
+
+  onGone?: () => void
+  private copy: Promise<Copy | null> | null = null
+  private mirror() {
+    return (this.copy ??= mirrorOf(this.folder, this.key, () => {
+      this.copy = Promise.resolve(null)
+      super.json('album.json').catch((e) => blocked(e) || this.onGone?.()) // Drive 에 한 번 더 확인하고 닫는다
+    }))
+  }
+
+  /** 사본의 목록에 있으면 Drive 에 목록을 묻지 않는다 */
+  protected async resolve(path: string): Promise<DriveFile> {
+    const m = await this.mirror()
+    const f = m?.find(path)
+    const mine = f && { id: f.id, name: path, mimeType: '', md5Checksum: f.md5 }
+    if (mine && !m!.old) return mine
+    try {
+      return await super.resolve(path)
+    } catch (e) {
+      if (mine && blocked(e)) return mine
+      throw e
+    }
+  }
+
+  protected listing(url: string) {
+    return kept(`list/${url}`, async (again) =>
+      publicApi<{ files: DriveFile[]; nextPageToken?: string }>(url, this.key, (await this.mirror()) ? 0 : again),
+    )
+  }
+
+  protected async media<T>(f: DriveFile, path: string, read: (r: Response) => Promise<T>, stop?: AbortSignal) {
+    const photo = /\.(webp|jpe?g|png)$/i.test(path)
+    const type = photo ? `image/${path.endsWith('.webp') ? 'webp' : 'jpeg'}` : 'application/json'
+    const m = await this.mirror()
+    const mine = async () => {
+      const b = await m?.read(path)
+      return b && new Response(b, { headers: { 'Content-Type': type } })
+    }
+    // 고친 앨범이라도 이 쪽이 그대로면 사본이 가장 빠르다
+    const first = m && (!m.old || m.find(path)?.md5 === f.md5Checksum) && (await mine())
+    if (first) return read(first)
+    try {
+      return await publicFile(f.id, this.key, photo, read, stop, m?.find(path)?.n ? 0 : undefined)
+    } catch (e) {
+      const last = blocked(e) && (await mine())
+      if (last) return read(last)
+      throw e
+    }
+  }
+
+  async json<T>(path: string): Promise<T> {
+    const f = await this.resolve(path)
+    return kept(`file/${f.id}`, () => this.media(f, path, (r) => r.json() as Promise<T>))
   }
 
   protected async root() {

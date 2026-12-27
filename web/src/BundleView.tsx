@@ -6,6 +6,7 @@ import { Failed, Notice } from './Notice'
 import type { BundleAlbum, BundleDoc } from './Share'
 import { SharedView, type Watch } from './SharedView'
 import { Book, period } from './Shelf'
+import { GONE } from './publicDrive'
 import { fetchBundle, makeSharedSource, type Source } from './sources'
 import { Mem } from './theme'
 import type { AlbumSummary } from './types'
@@ -35,7 +36,7 @@ export function BundleView({
   const back = useMemo(() => ({ href: base, label: '목록' }), [base])
 
   useEffect(() => {
-    fetchBundle<BundleDoc>(id)
+    fetchBundle<BundleDoc>(id, () => setError(GONE))
       .then((d) => {
         document.title = `${d.name} — MEMORIDAM`
         setDoc(d)

@@ -43,6 +43,22 @@ jobs:
           VITE_DRIVE_SCOPE: ${{ vars.DRIVE_SCOPE }}
           # 공유 링크로 연 앨범을 로그인 없이 읽는 공개용 키 (이 사이트 주소·Drive API 로만 제한해 둔 것)
           VITE_GOOGLE_API_KEY: ${{ vars.GOOGLE_API_KEY }}
+      # 공유 앨범의 암호화 사본(Release 'mirror')을 사이트의 m/ 에 합친다. 받다가 실패하면 배포하지 않고 지금 사이트를 그대로 둔다
+      - name: Add encrypted album copies
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! n=$(gh release view mirror -R "${{ github.repository }}" --json assets --jq '[.assets[] | select(.name | endswith(".tar"))] | length' 2>err.txt); then
+            grep -qi "not found" err.txt && { echo "no copies"; exit 0; }
+            cat err.txt; exit 1
+          fi
+          [ "$n" = 0 ] && { echo "no copies"; exit 0; }
+          mkdir -p "$RUNNER_TEMP/mirror" dist/m
+          gh release download mirror -R "${{ github.repository }}" -p '*.tar' -D "$RUNNER_TEMP/mirror"
+          for t in "$RUNNER_TEMP"/mirror/*.tar; do tar -xf "$t" -C dist/m; done
+          [ "$(ls dist/m | wc -l)" = "$n" ]
+          du -sm dist
+          [ "$(du -sm dist | cut -f1)" -lt 950 ]
       - uses: actions/upload-pages-artifact@v3
         with:
           path: web/dist
