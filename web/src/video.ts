@@ -16,6 +16,8 @@ export interface VideoInfo {
   tall?: boolean
   /** 쇼츠가 여러 편일 때의 이름 */
   title?: string
+  /** 얼굴과 머리카락을 그림으로 바꾼 쇼츠. 파일 이름은 원본 뒤에 d (…-s1.mp4 → …-s1d.mp4) */
+  drawn?: boolean
 }
 /** 앨범 id → 가로 영상 먼저, 그다음 쇼츠 */
 export type Videos = Record<string, VideoInfo[]>
@@ -46,6 +48,17 @@ export const loadSharedVideos = async (source: Source): Promise<VideoInfo[]> => 
 export function runtime(sec: number) {
   const s = Math.round(sec)
   return [s >= 60 && `${Math.floor(s / 60)}분`, s % 60 && `${s % 60}초`].filter(Boolean).join(' ')
+}
+
+/** 고르기 화면의 줄: 영상 번호 한 개, 또는 같은 쇼츠의 [원본, 그림체] 두 개 */
+export function clipRows(list: VideoInfo[]): number[][] {
+  const mate = (v: VideoInfo) => (v.drawn ? list.findIndex((o) => !o.drawn && o.file.replace(/\.mp4$/, 'd.mp4') === v.file) : -1)
+  const mates = list.map(mate)
+  return list.flatMap((_, i) => {
+    if (mates[i] >= 0) return [] // 원본의 줄에 함께 놓인다
+    const drawn = mates.indexOf(i)
+    return [drawn < 0 ? [i] : [i, drawn]]
+  })
 }
 
 /** 단추와 책장 표시의 글자: 영상 / 쇼츠 / 영상·쇼츠 */
