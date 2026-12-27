@@ -4,7 +4,7 @@ import type { AlbumSummary, LibraryIndex } from './types'
 
 /**
  * 앨범 지우기 (본인만). 서재는 Drive '공유 묶음/삭제 요청.json' 에 지울 앨범을 적기만 하고 바로 숨긴다.
- * 하루(UNDO_HOURS, 엔진의 library.delete_wait_hours 와 같게)가 지나면 PC 의 엔진이 Drive 앨범과 OneDrive 사진을 휴지통으로 보낸다.
+ * 하루(UNDO_HOURS, 엔진의 library.delete_wait_hours 와 같게)가 지나면 PC 의 엔진이 Drive 앨범을 휴지통으로 보낸다. OneDrive 원본 사진은 그대로 둔다.
  */
 const FILE = '삭제 요청.json'
 const KEY = 'memorium.removals'
@@ -124,7 +124,7 @@ export function useRemovals(drive: DriveFiles | null, index: LibraryIndex | null
     (id: string) =>
       change('되돌리지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.', (cur) => {
         const r = cur.find((x) => x.id === id)
-        if (!r || r.started) throw new TooLate('이미 정리가 시작되어 되돌릴 수 없습니다. 사진은 OneDrive 휴지통에 있습니다.')
+        if (!r || r.started) throw new TooLate('이미 정리가 시작되어 되돌릴 수 없습니다. 원본 사진은 OneDrive에 그대로 있습니다.')
         return cur.filter((x) => x.id !== id)
       }),
     [change],

@@ -4,7 +4,7 @@ import { undoUntil, type Removals } from './removals'
 import type { Shares } from './Share'
 import { period } from './Shelf'
 import type { Source } from './sources'
-import type { Album, AlbumSummary } from './types'
+import type { AlbumSummary } from './types'
 
 /** 지우기 전 마지막 확인: 무엇이 지워지는지 보이고, 확인 칸을 눌러야 지우기 단추가 켜진다 */
 export function RemoveDialog({
@@ -26,11 +26,9 @@ export function RemoveDialog({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [cover, setCover] = useState<string | null>(null)
-  const [total, setTotal] = useState<number | null>(null) // 앨범에 안 실린 것까지 이 앨범의 사진 수
   useEffect(() => {
     let live = true
     source.image(album.cover).then((u) => live && setCover(u)).catch(() => {})
-    source.json<Album>(`${album.folder}/album.json`).then((a) => live && setTotal(a.stats.photos_total)).catch(() => {})
     return () => {
       live = false
     }
@@ -77,15 +75,13 @@ export function RemoveDialog({
       </div>
       <ul className="rm-list">
         <li>서재와 Google Drive에서 앨범이 사라집니다.</li>
-        <li>
-          OneDrive에 있는 이 앨범의 사진{total ? ` ${total}장` : ''}도 휴지통으로 갑니다. 앨범에 실리지 않은 사진까지 모두입니다.
-        </li>
+        <li>OneDrive에 있는 원본 사진은 지우지 않고 그대로 둡니다.</li>
         {shared && <li>공유 중인 앨범입니다. 받은 분도 바로 볼 수 없게 됩니다.</li>}
       </ul>
       <p className="out-note dim">하루 안에는 서재에서 되돌릴 수 있습니다.{shared && ' 공유는 다시 켜야 합니다.'}</p>
       <label className="rm-sure">
         <input type="checkbox" checked={sure} disabled={busy} onChange={(e) => setSure(e.target.checked)} />
-        <span>OneDrive 사진까지 지워지는 것을 확인했습니다</span>
+        <span>이 앨범을 지우는 것이 맞습니다</span>
       </label>
       {error && <p className="out-error">{error}</p>}
     </Dialog>
