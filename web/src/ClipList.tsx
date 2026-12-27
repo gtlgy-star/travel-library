@@ -5,7 +5,7 @@ import './video.css'
 
 const name = (v: VideoInfo) => v.title ?? (v.tall ? '쇼츠' : '여행 영상')
 
-/** 영상 고르기: 가로 영상과 쇼츠를 대표 그림으로 (휴대폰은 아래에서, PC는 가운데에 뜬다). 그림체도 있는 쇼츠는 한 줄을 원본과 반씩 나눈다 */
+/** 영상 고르기: 가로 영상과 쇼츠를 대표 그림으로 (휴대폰은 아래에서, PC는 가운데에 뜬다). 얼굴을 그림으로 바꾼 판(애니)도 있는 쇼츠는 한 줄을 실사와 반씩 나눈다 */
 export function ClipList({ video, onClose }: { video: AlbumVideo; onClose: () => void }) {
   const pic = (v: VideoInfo) => {
     const tall = v.tall ? 'tall' : ''
@@ -39,7 +39,7 @@ export function ClipList({ video, onClose }: { video: AlbumVideo; onClose: () =>
                 <div className="clip-half">
                   {row.map((i) => {
                     const one = video.list[i]
-                    const kind = one.drawn ? '그림체' : '원본'
+                    const kind = one.drawn ? '애니' : '실사'
                     const last = video.last === i
                     return (
                       <button key={one.file} onClick={() => video.pick(i)} aria-label={`${name(v)} ${kind}${last ? ', 보던 영상' : ''}`}>
@@ -65,7 +65,7 @@ export function ClipList({ video, onClose }: { video: AlbumVideo; onClose: () =>
                   <b>{name(v)}</b>
                   <small>
                     {v.tall ? '쇼츠' : '가로 영상'}
-                    {v.drawn && ' · 그림체'} · {runtime(v.seconds)}
+                    {v.drawn && ' · 애니'} · {runtime(v.seconds)}
                   </small>
                   {video.last === row[0] && <small className="clip-last">보던 영상</small>}
                 </span>

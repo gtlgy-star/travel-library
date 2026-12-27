@@ -50,7 +50,7 @@ export function runtime(sec: number) {
   return [s >= 60 && `${Math.floor(s / 60)}분`, s % 60 && `${s % 60}초`].filter(Boolean).join(' ')
 }
 
-/** 고르기 화면의 줄: 영상 번호 한 개, 또는 같은 쇼츠의 [원본, 그림체] 두 개 */
+/** 고르기 화면의 줄: 영상 번호 한 개, 또는 같은 쇼츠의 [실사, 애니] 두 개 */
 export function clipRows(list: VideoInfo[]): number[][] {
   const mate = (v: VideoInfo) => (v.drawn ? list.findIndex((o) => !o.drawn && o.file.replace(/\.mp4$/, 'd.mp4') === v.file) : -1)
   const mates = list.map(mate)
